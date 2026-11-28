@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { Button } from '@lerno/ui/components/ui/button';
+	import { useSession } from '#lib/auth.svelte.js';
 	import CurriculumBootstrap from '#lib/components/hybrid/CurriculumBootstrap.svelte';
 	import HybridLab from '#lib/components/hybrid/HybridLab.svelte';
+
+	const sessionStore = useSession();
+	const session = $derived($sessionStore);
+	const signedIn = $derived(!!session.data?.user?.id);
 </script>
 
 <svelte:head>
@@ -32,7 +37,11 @@
 			</div>
 			<nav class="flex items-center gap-1">
 				<Button href="/" variant="ghost" size="sm">Home</Button>
-				<Button href="/sign-in" size="sm">Sign in</Button>
+				{#if signedIn}
+					<Button href="/feed" size="sm">Open app</Button>
+				{:else}
+					<Button href="/sign-in" size="sm">Sign in</Button>
+				{/if}
 			</nav>
 		</div>
 	</header>
@@ -53,9 +62,17 @@
 				<h2 id="curriculum-heading" class="text-lg font-bold tracking-tight">
 					Curriculum Bootstrap
 				</h2>
-				<p class="mt-1 text-sm text-muted-foreground">
-					Import courses from a prospectus, Drive link or pasted text. Sign in to save them.
-				</p>
+				{#if signedIn}
+					<p class="mt-1 text-sm text-muted-foreground">
+						Import courses from a prospectus, Drive link or pasted text. Confirmed courses save to
+						your account.
+					</p>
+				{:else}
+					<p class="mt-1 text-sm text-muted-foreground">
+						Import courses from a prospectus, Drive link or pasted text. It works without an
+						account — courses stay on this device unless you sign in.
+					</p>
+				{/if}
 			</div>
 			<div class="rounded-2xl border border-border bg-card p-4 md:p-5">
 				<CurriculumBootstrap />

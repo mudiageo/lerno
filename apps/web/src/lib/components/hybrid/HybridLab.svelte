@@ -5,6 +5,7 @@
 	import { Separator } from '@lerno/ui/components/ui/separator';
 	import { Textarea } from '@lerno/ui/components/ui/textarea';
 	import { onMount } from 'svelte';
+	import { useSession } from '#lib/auth.svelte.js';
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import Download from '@lucide/svelte/icons/download';
 	import FileImage from '@lucide/svelte/icons/file-image';
@@ -40,7 +41,11 @@
 		type OnDeviceCapability
 	} from '#lib/ai/firebase.js';
 	import { maskObviousIdentifiers, runPrivatePass, type PrivatePassResult } from '#lib/ai/privacy.js';
-	import { syncRevisionPacks } from '../../../routes/hybrid/hybrid.remote';
+	import {
+		saveMarkingResult,
+		saveTutorExchange,
+		syncRevisionPacks
+	} from '../../../routes/hybrid/hybrid.remote';
 	import CapabilityBadge from './CapabilityBadge.svelte';
 
 	const TABS = [
@@ -51,6 +56,10 @@
 	] as const;
 
 	type TabId = (typeof TABS)[number]['id'];
+
+	const sessionStore = useSession();
+	const session = $derived($sessionStore);
+	const signedIn = $derived(!!session.data?.user?.id);
 
 	let capability = $state<OnDeviceCapability | null>(null);
 	let configured = $state(false);
@@ -68,6 +77,8 @@
 	let preparing = $state(false);
 	let progress = $state<number | null>(null);
 	let syncNote = $state('');
+	let accountNote = $state('');
+	let attemptedPackIds = $state<string[]>([]);
 
 	let revision = $state({ courseCode: '', topic: '', notes: '' });
 	let revisionPack = $state<RevisionPack | null>(null);
@@ -159,6 +170,7 @@
 		busy = true;
 		error = '';
 		syncNote = '';
+		accountNote = '';
 		try {
 			revisionPack = await generateRevisionPack(revision);
 			packs = await listRevisionPacks();
@@ -170,13 +182,15 @@
 		}
 	}
 
-	async function syncPacks() {
-		if (!canGenerate || unsyncedPacks.length === 0) return;
-		busy = true;
-		error = '';
-		syncNote = '';
+	async function syncPacks(selected: RevisionPack[] = unsyncedPacks, silent = false) {
+		if (!configured || selected.length === 0) return;
+		const ownsBusy = !silent;
+		if (ownsBusy) {
+			busy = true;
+			error = '';
+		}
 		try {
-			const queued = unsyncedPacks.map((pack) => ({
+			const queued = selected.map((pack) => ({
 				id: pack.id,
 				courseCode: pack.courseCode,
 				topic: pack.topic,
@@ -192,20 +206,29 @@
 				await markRevisionPackSynced(pack.id);
 			}
 			packs = await listRevisionPacks();
-			syncNote = `${result.synced} cards synced to your study deck.`;
-		} catch (reason) {
-			error = describeError(reason).includes('Sign in')
-				? 'Sign in to sync revision packs.'
-				: describeError(reason);
+			syncNote = `${result.synced} cards synced to your account.`;
+		} catch {
+			error = 'Could not sync to your account; packs remain on this device.';
 		} finally {
-			busy = false;
+			if (ownsBusy) busy = false;
 		}
 	}
+
+	function autoSyncPacks() {
+		if (!signedIn || !online || !configured || busy) return;
+		const pending = unsyncedPacks.filter((pack) => !attemptedPackIds.includes(pack.id));
+		if (pending.length === 0) return;
+		attemptedPackIds = [...attemptedPackIds, ...pending.map((pack) => pack.id)];
+		void syncPacks(pending, true);
+	}
+
+	$effect(autoSyncPacks);
 
 	async function runPass() {
 		if (!canGenerate || !privateText.trim()) return;
 		busy = true;
 		error = '';
+		accountNote = '';
 		privateNote = '';
 		privateResult = null;
 		try {
@@ -226,14 +249,34 @@
 		}
 	}
 
+	async function persistTutorExchange(result: InstantEnhancedResult) {
+		if (!signedIn || !online) return;
+		try {
+			await saveTutorExchange({
+				question: result.privatePass.safeText,
+				courseCode: tutor.courseCode,
+				topic: tutor.topic,
+				instant: result.instant.text,
+				enhanced: result.enhanced.text,
+				instantSource: result.instant.source,
+				enhancedSource: result.enhanced.source
+			});
+			accountNote = 'Saved to your study history.';
+		} catch {
+			accountNote = 'Could not save to your account; this result is available in this session only.';
+		}
+	}
+
 	async function generateAnswers() {
 		if (!canGenerate || !tutor.question.trim()) return;
 		busy = true;
 		error = '';
+		accountNote = '';
 		tutorResult = null;
 		try {
 			tutorResult = await generateInstantEnhanced(tutor);
 			stats = currentDataSaved();
+			await persistTutorExchange(tutorResult);
 		} catch (reason) {
 			error = describeError(reason);
 		} finally {
@@ -247,6 +290,7 @@
 		markImage = null;
 		markFileName = file?.name ?? '';
 		markResult = null;
+		accountNote = '';
 		if (!file) return;
 		error = '';
 		try {
@@ -256,10 +300,30 @@
 		}
 	}
 
+	async function persistMarkResult(result: MarkResult) {
+		if (!signedIn || !online) return;
+		try {
+			await saveMarkingResult({
+				courseCode: markCourseCode,
+				extractedQuestion: result.extractedQuestion,
+				extractedAnswer: result.extractedAnswer,
+				verdict: result.verdict,
+				feedback: result.feedback,
+				...(typeof result.score === 'number' ? { score: result.score } : {}),
+				source: result.firstSource,
+				escalatedToCloud: result.escalatedToCloud
+			});
+			accountNote = 'Saved to your study history.';
+		} catch {
+			accountNote = 'Could not save to your account; this result is available in this session only.';
+		}
+	}
+
 	async function markAnswer() {
 		if (!canGenerate || !markImage) return;
 		busy = true;
 		error = '';
+		accountNote = '';
 		markResult = null;
 		try {
 			markResult = await markPastQuestion({
@@ -268,6 +332,7 @@
 				courseCode: markCourseCode
 			});
 			stats = currentDataSaved();
+			await persistMarkResult(markResult);
 		} catch (reason) {
 			error = describeError(reason);
 		} finally {
@@ -354,6 +419,10 @@
 		</div>
 	{/if}
 
+	{#if signedIn && accountNote}
+		<p class="px-1 text-xs text-muted-foreground">{accountNote}</p>
+	{/if}
+
 	<div role="tablist" aria-label="Hybrid AI tools" class="flex flex-wrap gap-1 border-b border-border">
 		{#each TABS as tab (tab.id)}
 			<button
@@ -414,14 +483,18 @@
 				<p class="text-xs text-muted-foreground">
 					{packs.length} cached · {unsyncedPacks.length} queued to sync
 				</p>
-				<Button
-					variant="outline"
-					size="sm"
-					onclick={syncPacks}
-					disabled={!canGenerate || unsyncedPacks.length === 0}
-				>
-					Sync now
-				</Button>
+				{#if signedIn}
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => void syncPacks()}
+						disabled={!configured || !online || busy || unsyncedPacks.length === 0}
+					>
+						Sync to account
+					</Button>
+				{:else}
+					<p class="text-xs text-muted-foreground">Saved on this device</p>
+				{/if}
 			</div>
 			{#if syncNote}
 				<p class="text-xs text-emerald-700 dark:text-emerald-300">{syncNote}</p>

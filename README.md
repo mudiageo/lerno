@@ -12,11 +12,11 @@ Lerno turns lecture notes, past questions and course prospectuses into short, ac
 All judged runtime inference in `apps/web` goes through **Firebase AI Logic**. Every answer shows where it actually ran: `ON_DEVICE` or `IN_CLOUD`.
 
 - **Capability readout** — detects Chrome's on-device model, shows whether it is ready/downloading/unavailable, and lets the user prepare the model from a click.
-- **Offline Revision Pack** — caches pasted notes locally in IndexedDB. With the page already loaded and the network off, it uses `ONLY_ON_DEVICE` to create flashcards, queues them locally, and syncs into the study deck after reconnect.
+- **Offline Revision Pack** — caches pasted notes locally in IndexedDB. With the page already loaded and the network off, it uses `ONLY_ON_DEVICE` to create flashcards, queues them locally, and syncs into the study deck after reconnect. Signed-in users sync automatically; anonymous users keep the pack on this device.
 - **Private Pass** — regex-masks emails, phone numbers, student IDs and URLs, then uses `ONLY_ON_DEVICE` inference to remove contextual names and locations. Only the sanitised text is eligible for cloud calls.
-- **Instant + Enhanced** — one private-passed question produces a fast hybrid answer and a deeper cloud answer, each with its own source badge.
-- **Curriculum Bootstrap** — extracts courses from a PDF, a pasted public Google Drive link, or pasted text. It runs Private Pass before structured cloud extraction, shows an editable preview, and saves only after confirmation. It is available both in onboarding and in Settings.
-- **Snap-and-Mark** — reads a photo of a past question and handwritten answer on-device, marks it against an answer key, and escalates only ambiguous cases to the cloud.
+- **Instant + Enhanced** — one private-passed question produces a fast hybrid answer and a deeper cloud answer, each with its own source badge. Signed-in sessions are saved as private study-history posts using only the redacted question.
+- **Curriculum Bootstrap** — extracts courses from a PDF, a pasted public Google Drive link, or pasted text. It runs Private Pass before structured cloud extraction, shows an editable preview, and saves only after confirmation. Confirmed courses save locally for anonymous users and also to `userCourses` for signed-in users. It is available in `/hybrid`, onboarding and Settings.
+- **Snap-and-Mark** — reads a photo of a past question and handwritten answer on-device, marks it against an answer key, and escalates only ambiguous cases to the cloud. Signed-in results become private study-history posts; the source image is never stored.
 - **Data-saved counter** — an aggregate count of on-device answers and estimated upload avoided. No user content is stored in the counter.
 
 The old prompt functions in `packages/ai/src/prompts/content.ts` are reused. The existing provider SDK code in `packages/ai` and `packages/jobs` remains in the repository as disclosed pre-existing code; it is not the submitted app's runtime inference path.
@@ -30,7 +30,7 @@ Lerno existed before the contest with its feed, courses, communities, study deck
 1. Added Firebase AI Logic and App Check to the web client, with explicit hybrid inference modes and an on-device/cloud capability readout.
 2. Moved every judged generation path into `apps/web/src/lib/ai/*`, reusing the pre-existing prompt builders through `@lerno/ai/prompts`.
 3. Added local IndexedDB caching, an offline revision pack with reconnect sync, Private Pass redaction, dual-answer tutoring, PDF/Drive curriculum import with editable confirmation, image marking with cloud escalation, and an aggregate data-saved counter.
-4. Added the public `/hybrid` demo surface and wired it into onboarding, Study, Settings and the sidebar.
+4. Added the public `/hybrid` demo surface, wired it into onboarding, Study, Settings and the sidebar, and made anonymous local results automatically join a user's courses, study deck and private study history after sign-in.
 5. Added an OSS MIT licence, fixed deployment migration plumbing, and documented the submission.
 
 The earlier app is not being presented as new work. The new work is the Firebase AI Logic hybrid layer and the features above.

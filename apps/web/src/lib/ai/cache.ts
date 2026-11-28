@@ -1,15 +1,15 @@
 /**
  * Tiny local-first cache for Lerno's hybrid AI features.
  *
- * Only study notes, generated cards and aggregate counters are stored. No
- * secrets, tokens or personal identifiers are written to IndexedDB or
- * localStorage.
+ * Only study notes, generated cards, confirmed courses and aggregate counters
+ * are stored. No secrets, tokens or personal identifiers are written to
+ * IndexedDB or localStorage.
  */
 
 import { browser } from '$app/env';
 
 const DB_NAME = 'lerno-hybrid-ai';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const COUNTER_KEY = 'lerno-hybrid-data-saved-v1';
 
 export interface CachedNote {
@@ -34,6 +34,18 @@ export interface RevisionPack {
   cards: RevisionCard[];
   inferenceSource: 'on_device' | 'in_cloud' | 'unknown';
   createdAt: string;
+  synced: boolean;
+}
+
+/** Curriculum confirmed without an account stays on this device until sign-in. */
+export interface LocalCourse {
+  id: string;
+  code: string;
+  title: string;
+  units?: number;
+  outline?: string;
+  topics: string[];
+  updatedAt: string;
   synced: boolean;
 }
 
@@ -64,6 +76,9 @@ function openDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains('revisionPacks')) {
         db.createObjectStore('revisionPacks', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('localCourses')) {
+        db.createObjectStore('localCourses', { keyPath: 'id' });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -144,6 +159,57 @@ export async function markRevisionPackSynced(id: string): Promise<void> {
   const existing = await fromRequest<RevisionPack | undefined>(store.get(id));
   if (existing) {
     store.put({ ...existing, synced: true });
+  }
+  await storeDone(transaction);
+  db.close();
+}
+
+export async function saveLocalCourses(
+  courses: Array<{
+    code: string;
+    title: string;
+    units?: number;
+    outline?: string;
+    topics: string[];
+  }>
+): Promise<LocalCourse[]> {
+  const db = await openDb();
+  const transaction = db.transaction('localCourses', 'readwrite');
+  const store = transaction.objectStore('localCourses');
+  const now = new Date().toISOString();
+  const rows = courses.map((course) => ({
+    id: course.code.trim().toUpperCase(),
+    code: course.code.trim().toUpperCase(),
+    title: course.title.trim(),
+    ...(course.units !== undefined ? { units: course.units } : {}),
+    ...(course.outline?.trim() ? { outline: course.outline.trim() } : {}),
+    topics: course.topics.map((topic) => topic.trim()).filter(Boolean),
+    updatedAt: now,
+    synced: false,
+  }));
+  for (const row of rows) store.put(row);
+  await storeDone(transaction);
+  db.close();
+  return rows;
+}
+
+export async function listLocalCourses(): Promise<LocalCourse[]> {
+  const db = await openDb();
+  const courses = await fromRequest<LocalCourse[]>(
+    db.transaction('localCourses', 'readonly').objectStore('localCourses').getAll()
+  );
+  db.close();
+  return courses.sort((a, b) => a.code.localeCompare(b.code));
+}
+
+export async function markLocalCoursesSynced(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const db = await openDb();
+  const transaction = db.transaction('localCourses', 'readwrite');
+  const store = transaction.objectStore('localCourses');
+  for (const id of ids) {
+    const existing = await fromRequest<LocalCourse | undefined>(store.get(id));
+    if (existing) store.put({ ...existing, synced: true });
   }
   await storeDone(transaction);
   db.close();

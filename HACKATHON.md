@@ -23,6 +23,7 @@ The detailed handoff packet lives in [`docs/buildhybridai2026/`](docs/buildhybri
 - Firebase AI Logic runtime, App Check wiring, capability readout and all judged features: implemented in `apps/web/src/lib/ai/*` and surfaced at `/hybrid`.
 - Existing-app disclosure, description draft and demo script: see `docs/buildhybridai2026/submission/`.
 - MIT licence added at repo root.
+- Hybrid features now work anonymously via local state and join the signed-in user's courses, study deck and private study history automatically.
 - Final validation and deployment config: done; all changes committed and pushed.
 - Firebase project: created. Public web config and Fraud Defense site key are wired in gitignored `apps/web/.env.local`; `FIREBASE_APPCHECK_PROVIDER=recaptcha-enterprise`. Vercel is deployed and `/hybrid` shows **Web config loaded** — see `FIREBASE-SETUP.md`.
 - Demo domain DNS: live; `lerno.mudiageo.tech` resolves to Vercel and returns 200.

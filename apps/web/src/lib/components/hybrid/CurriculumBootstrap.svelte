@@ -11,7 +11,9 @@
 	import Save from '@lucide/svelte/icons/save';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import { useSession } from '#lib/auth.svelte.js';
 	import { saveCurriculumCourses } from '../../../routes/hybrid/hybrid.remote';
+	import { markLocalCoursesSynced, saveLocalCourses } from '#lib/ai/cache.js';
 	import {
 		extractCurriculum,
 		extractPdf,
@@ -39,6 +41,10 @@
 		pageCount: number;
 		usedPageImages: number;
 	};
+
+	const sessionStore = useSession();
+	const session = $derived($sessionStore);
+	const signedIn = $derived(!!session.data?.user?.id);
 
 	let {
 		onCourses,
@@ -159,19 +165,32 @@
 		busy = true;
 		error = '';
 		saveNote = '';
+		let locallySaved = false;
+		let savingToAccount = false;
+		const courseLabel = `${courses.length} course${courses.length === 1 ? '' : 's'}`;
 		try {
+			const localRows = await saveLocalCourses(courses);
+			locallySaved = true;
 			if (onCourses) {
 				onCourses(courses);
-				saveNote = `${courses.length} course${courses.length === 1 ? '' : 's'} added to your plan.`;
-			} else {
+				saveNote = `${courseLabel} added to your plan.`;
+			} else if (signedIn) {
+				savingToAccount = true;
 				const result = await saveCurriculumCourses({ courses });
+				await markLocalCoursesSynced(localRows.map((row) => row.id));
 				saveNote = `Saved ${result.saved}, skipped ${result.skipped} already on your account.`;
+			} else {
+				saveNote = `${courseLabel} saved on this device.`;
 			}
-		} catch (reason) {
-			const message = describeError(reason);
-			error = /sign in|unauthori[sz]ed|401/i.test(message)
-				? 'Sign in to save courses.'
-				: message;
+		} catch {
+			if (locallySaved) {
+				saveNote = `${courseLabel} saved on this device.`;
+				error = savingToAccount
+					? 'Could not sync courses to your account.'
+					: 'Could not add courses to your plan.';
+			} else {
+				error = 'Could not save courses on this device. Try again.';
+			}
 		} finally {
 			busy = false;
 		}

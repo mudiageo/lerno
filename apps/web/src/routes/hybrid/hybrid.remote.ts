@@ -11,6 +11,23 @@ const RevisionCardSchema = v.object({
   topicTags: v.optional(v.array(v.string())),
 });
 
+function requireUserId(): string {
+  const userId = getRequestEvent().locals?.user?.id;
+  if (!userId) throw new Error('Sign in required.');
+  return userId;
+}
+
+async function findCourseId(userId: string, courseCode: string): Promise<string | null> {
+  const code = courseCode.trim().toUpperCase();
+  if (!code) return null;
+  const [course] = await (db as any)
+    .select({ id: userCourses.id })
+    .from(userCourses)
+    .where(and(eq(userCourses.userId as any, userId), eq(userCourses.code as any, code)))
+    .limit(1);
+  return course?.id ?? null;
+}
+
 const RevisionPackSchema = v.object({
   id: v.string(),
   courseCode: v.string(),
@@ -23,23 +40,17 @@ const RevisionPackSchema = v.object({
  * The client removes them from the local queue on success.
  */
 export const syncRevisionPacks = command(v.array(RevisionPackSchema), async (packs) => {
-  const userId = getRequestEvent().locals?.user?.id;
-  if (!userId) throw new Error('Sign in to sync revision packs.');
+  const userId = requireUserId();
 
   let synced = 0;
   for (const pack of packs) {
-    const code = pack.courseCode.trim().toUpperCase();
-    const [course] = await (db as any)
-      .select({ id: userCourses.id })
-      .from(userCourses)
-      .where(and(eq(userCourses.userId as any, userId), eq(userCourses.code as any, code)))
-      .limit(1);
+    const courseId = await findCourseId(userId, pack.courseCode);
 
     for (const card of pack.cards) {
       if (!card.front.trim() || !card.back.trim()) continue;
       await (db as any).insert(posts).values({
         authorId: userId,
-        courseId: course?.id ?? null,
+        courseId,
         postType: 'flashcard',
         content: {
           front: card.front.trim().slice(0, 500),
@@ -74,8 +85,7 @@ const ExtractedCourseSchema = v.object({
 export const saveCurriculumCourses = command(
   v.object({ courses: v.array(ExtractedCourseSchema) }),
   async ({ courses }) => {
-    const userId = getRequestEvent().locals?.user?.id;
-    if (!userId) throw new Error('Sign in to save courses.');
+    const userId = requireUserId();
 
     const existing = await (db as any)
       .select({ code: userCourses.code })
@@ -108,3 +118,75 @@ export const saveCurriculumCourses = command(
     };
   }
 );
+
+const TutorExchangeSchema = v.object({
+  question: v.pipe(v.string(), v.maxLength(2_000)),
+  courseCode: v.string(),
+  topic: v.string(),
+  instant: v.pipe(v.string(), v.maxLength(8_000)),
+  enhanced: v.pipe(v.string(), v.maxLength(8_000)),
+  instantSource: v.string(),
+  enhancedSource: v.string(),
+});
+
+const MarkingResultSchema = v.object({
+  courseCode: v.string(),
+  extractedQuestion: v.pipe(v.string(), v.maxLength(2_000)),
+  extractedAnswer: v.pipe(v.string(), v.maxLength(2_000)),
+  verdict: v.pipe(v.string(), v.maxLength(500)),
+  feedback: v.pipe(v.string(), v.maxLength(8_000)),
+  score: v.optional(v.number()),
+  source: v.string(),
+  escalatedToCloud: v.boolean(),
+});
+
+/** Signed-in tutoring sessions become private study-history posts. */
+export const saveTutorExchange = command(TutorExchangeSchema, async (input) => {
+  const userId = requireUserId();
+  const courseId = await findCourseId(userId, input.courseCode);
+
+  await (db as any).insert(posts).values({
+    authorId: userId,
+    courseId,
+    postType: 'text',
+    content: {
+      kind: 'tutor-exchange',
+      body: input.enhanced.slice(0, 2_000),
+      question: input.question,
+      instant: input.instant,
+      instantSource: input.instantSource,
+      enhancedSource: input.enhancedSource,
+    },
+    topicTags: [input.topic.trim().slice(0, 60) || 'Tutoring'],
+    aiGenerated: true,
+    isVisible: false,
+  });
+
+  return { saved: true };
+});
+
+/** Snap-and-Mark results are attached to the user's course without the image. */
+export const saveMarkingResult = command(MarkingResultSchema, async (input) => {
+  const userId = requireUserId();
+  const courseId = await findCourseId(userId, input.courseCode);
+
+  await (db as any).insert(posts).values({
+    authorId: userId,
+    courseId,
+    postType: 'text',
+    content: {
+      kind: 'snap-and-mark',
+      body: `${input.verdict}\n\n${input.feedback}`.slice(0, 2_000),
+      question: input.extractedQuestion,
+      answer: input.extractedAnswer,
+      ...(input.score !== undefined ? { score: input.score } : {}),
+      source: input.source,
+      escalatedToCloud: input.escalatedToCloud,
+    },
+    topicTags: ['Snap-and-Mark'],
+    aiGenerated: true,
+    isVisible: false,
+  });
+
+  return { saved: true };
+});
