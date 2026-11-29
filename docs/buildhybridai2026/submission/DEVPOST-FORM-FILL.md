@@ -2,6 +2,8 @@
 
 Paste-ready copy for the fields shown in the submission form. Verify word limits in the live form before pasting. Do **not** paste secrets, debug tokens, `.env` contents or personal data.
 
+Framing: the judged subject is the **contest-period hybrid upgrade**. Lerno's prior existence is credibility context, not the story — keep the public story roughly 80% new work / 20% context, and put the full before/after breakdown in the judges-only field.
+
 ---
 
 ## Elevator pitch
@@ -33,9 +35,11 @@ Lerno turns notes, past questions and course prospectuses into flashcards, quizz
 
 ## Project Story → About the project (Markdown)
 
+Lerno was already a social learning app used for notes, quizzes and past questions. During the #BuildHybridAI contest I rebuilt its AI layer around Firebase AI Logic so it keeps working when the network doesn't, and so sensitive notes never need to be uploaded wholesale. **This submission is that hybrid upgrade, not the original app.**
+
 ### Inspiration
 
-Students study on buses, in hostels and in lecture halls where the connection drops mid-session. Their notes also contain names, matric numbers and other details they should not casually send to a cloud model. Most AI study tools assume a stable connection and a willingness to upload everything. Firebase AI Logic's hybrid mode let me build the opposite: useful work on-device first, cloud only when depth is needed, and a visible label for where each answer actually ran. Lerno already had a real student audience, so the goal was to add a capability the existing app genuinely needed rather than build another isolated demo.
+Students study on buses, in hostels and in lecture halls where the connection drops mid-session. Their notes also contain names, matric numbers and other details they should not casually send to a cloud model. Most AI study tools assume a stable connection and a willingness to upload everything. Firebase AI Logic's hybrid mode let me build the opposite: useful work on-device first, cloud only when depth is needed, and a visible label for where each answer actually ran. Because Lerno already had real users, the goal was to add a capability the app genuinely needed rather than build another isolated demo.
 
 ### What it does
 
@@ -52,7 +56,7 @@ I kept Lerno's existing app shell, Drizzle schema and prompt builders, then adde
 
 ### Challenges I faced
 
-Firebase AI Logic is a client SDK, so the existing server-side generation jobs could not perform hybrid inference. I moved runtime generation into the web app and left the old provider code in place only as disclosed pre-existing code. On-device web inference needs Chrome 139+, a flag and a preparatory download from a user gesture, so the UI includes a **Prepare model** control and a truthful capability readout instead of silently pretending to be offline-capable. Structured JSON output had to be constrained enough to work in both modes, and App Check had to be configured with Fraud Defense / reCAPTCHA Enterprise because reCAPTCHA v3 is no longer offered for new keys. I also fixed a production migration failure and a Cloudflare Workers crash caused by constructing an email provider at module scope.
+Firebase AI Logic is a client SDK, so the existing server-side generation jobs could not perform hybrid inference. I moved runtime generation into the web app and left the old provider code in place only as disclosed pre-existing code. On-device web inference needs a browser with built-in Gemini Nano support and a preparatory download from a user gesture, so the UI includes a **Prepare model** control and a truthful capability readout instead of silently pretending to be offline-capable. Structured JSON output had to be constrained enough to work in both modes, and App Check had to be configured with Fraud Defense / reCAPTCHA Enterprise because reCAPTCHA v3 is no longer offered for new keys. I also fixed a production migration failure and a Cloudflare Workers crash caused by constructing an email provider at module scope.
 
 ### What I learned
 
@@ -129,7 +133,11 @@ https://lerno.mudiageo.tech
 
 ### Testing instructions or credentials the judges need to test your project, if any.
 
-No account or credentials are needed for the hybrid demo: open https://lerno.mudiageo.tech/hybrid directly. The capability badge shows the browser's on-device state. In Chrome 139+, enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, restart, and press **Prepare model** to download Gemini Nano. For the offline demo, keep the page loaded, turn off the network and generate a Revision Pack: cards are generated with `ONLY_ON_DEVICE` and queued locally until a signed-in user reviews and saves them. Signing in unlocks the integrated `/ai-tools` hub, the private-by-default reviewed save and `/ai-tools/history` filters. In browsers without Nano, tools fall back to Firebase AI Logic cloud inference and are labelled `IN_CLOUD`. Do not enable App Check debug mode in the deployed app.
+No account is needed for the public hybrid demo: open https://lerno.mudiageo.tech/hybrid directly. Use a current Chrome Desktop build with built-in on-device inference (no browser flag needed). Press **Prepare model** and wait for the capability badge to read ready. For the offline demo, keep the page loaded, turn off the network and generate a Revision Pack: cards are generated with `ONLY_ON_DEVICE` and queued locally until a signed-in user reviews and saves them.
+
+To see the integrated signed-in experience, log in with the public demo account `judge@lerno.app` / `HybridJudge2026!`. It has three courses and saved examples, so `/ai-tools`, the reviewed private-by-default save and `/ai-tools/history` filters (kind, course, source, search) are populated immediately. You can also register your own account.
+
+In browsers without on-device support, tools fall back to Firebase AI Logic cloud inference and are labelled `IN_CLOUD`. Do not enable App Check debug mode in the deployed app.
 
 ### Provide a URL to your open-source license within your code repository.
 

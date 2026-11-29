@@ -27,6 +27,7 @@ The detailed handoff packet lives in [`docs/buildhybridai2026/`](docs/buildhybri
 - Final validation and deployment config: done; all changes committed and pushed.
 - Firebase project: created. Public web config and Fraud Defense site key are wired in gitignored `apps/web/.env.local`; `FIREBASE_APPCHECK_PROVIDER=recaptcha-enterprise`. Vercel is deployed and `/hybrid` shows **Web config loaded** — see `FIREBASE-SETUP.md`.
 - Demo domain DNS: live; `lerno.mudiageo.tech` resolves to Vercel and returns 200.
+- Public judge demo account (deployed): `judge@lerno.app` / `HybridJudge2026!` — sign-in verified live; `/ai-tools` and `/ai-tools/history` return 200 with sample courses and saved AI results. Re-seed with `vp run db:seed:judges -- --confirm --prod` from `packages/auth`; the script is opt-in and idempotent.
 - Cloudflare Workers: fixed a global-scope crash by lazily constructing the email provider (`08555d7`); redeploy and retest pending.
 - Devpost form: not started.
 - YouTube demo: not recorded.

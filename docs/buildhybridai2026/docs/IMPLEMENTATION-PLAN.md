@@ -94,7 +94,7 @@ Keep in a separate branch/repo, out of the submitted runtime. The FAQ says only 
 1. Create project → AI Services → AI Logic → Get started → Gemini Developer API (free).
 2. Register web app; copy config object into env.
 3. App Check: debug provider for local with safelisted token; reCAPTCHA v3 production attestation and authorised domain for `lerno.mudiageo.tech`.
-4. Chrome 139+ → enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, restart, pre-download with `await LanguageModel.create()` in DevTools before recording.
+4. Current Chrome Desktop with built-in on-device inference (no flag needed) → press **Prepare model** in the app, let the download finish, then record.
 
 ## Validation
 

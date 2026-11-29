@@ -59,15 +59,13 @@ Local debug flow:
 
 ## 4. Chrome on-device setup
 
-Use Chrome Desktop 139+:
+Use a current Chrome Desktop build with built-in on-device inference. No browser flag is required.
 
-1. Visit `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`.
-2. Enable the flag and restart Chrome.
-3. Open `/hybrid` and press **Prepare model**. Keep the tab open while the model downloads; it can take a few minutes.
-4. The capability chip should change to **On-device model ready**.
-5. For the airplane-mode demo, keep the page loaded, then disable the network and generate a Revision Pack. Answers should be labelled `ON_DEVICE`.
+1. Open `/hybrid` and press **Prepare model**. Keep the tab open while the model downloads; it can take a few minutes.
+2. The capability chip should change to **On-device model ready**.
+3. For the airplane-mode demo, keep the page loaded, then disable the network and generate a Revision Pack. Answers should be labelled `ON_DEVICE`.
 
-Non-Chrome browsers and webviews are expected to show **On-device model unavailable** and fall back to cloud inference. That is a valid hybrid demo, not an error.
+Browsers without built-in on-device support (and webviews) show **On-device model unavailable** and fall back to cloud inference. That is a valid hybrid demo, not an error.
 
 ## 5. Domain and deployment
 

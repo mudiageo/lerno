@@ -13,6 +13,7 @@ Working packet for entering the existing Lerno app in the Firebase Hybrid AI Hac
 - Final validation and deployment verification: **done** (`vp check`, both builds, live routes)
 - Devpost form: **copy ready** in `submission/DEVPOST-FORM-FILL.md`; still needs the logged-in submit, personal fields and video URL
 - YouTube demo: **not recorded** (script in `submission/DEMO-SCRIPT.md`)
+- Judge demo account: **seeded and verified live** (`judge@lerno.app` / `HybridJudge2026!`); opt-in idempotent seed in `packages/auth/src/seed/judges.ts`
 
 ## Deadline
 

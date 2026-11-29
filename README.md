@@ -43,7 +43,7 @@ vp install
 vp dev
 ```
 
-For Web/Chrome on-device inference, use Chrome Desktop 139+ and enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, then restart Chrome. Pre-download the model by pressing **Prepare model** in the Hybrid AI Lab before demonstrating airplane-mode generation.
+For Web/Chrome on-device inference, use a current Chrome Desktop build with built-in Gemini Nano support — no browser flag is needed. Pre-download the model by pressing **Prepare model** in the Hybrid AI Lab before demonstrating airplane-mode generation.
 
 Firebase web config values are public-safe. A gitignored `apps/web/.env.local` file already contains the Firebase web config and the public Fraud Defense site key; `FIREBASE_APPCHECK_PROVIDER=recaptcha-enterprise`. Add the same values to Vercel and redeploy to make `/hybrid` show **Web config loaded** in production. Env vars are named `FIREBASE_*` (no `VITE_PUBLIC_` prefix) because `src/env.ts` declares them as public via `$app/env/public`. Obvious placeholders are deliberately detected as “web config missing” so a placeholder build never pretends to be live. App Check must be enabled: the reCAPTCHA **secret** key belongs in the Firebase console only, the **site** key goes in the env var; use the debug provider only in local development. **Never commit a debug token, secret key, `.env` file or personal data.** Exact console steps are in `docs/buildhybridai2026/docs/FIREBASE-SETUP.md`.
 

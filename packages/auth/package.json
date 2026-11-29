@@ -29,6 +29,7 @@
     "test": "vp test",
     "check": "vp check",
     "auth:schema": "auth generate --config ./src/schema.config.ts --output ../db/src/schema/auth.tmp.ts --yes && vpx scripts/merge-schemas.ts",
+    "db:seed:judges": "vpx src/seed/judges.ts",
     "prepublishOnly": "vp run build"
   },
   "dependencies": {

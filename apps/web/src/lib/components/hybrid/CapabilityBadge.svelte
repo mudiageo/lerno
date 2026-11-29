@@ -49,7 +49,7 @@
 				break;
 			default:
 				message =
-					'This browser cannot run Nano right now, so cloud fallback is on and Private Pass uses regex-only redaction. Chrome 139+ with the Prompt API flag can enable it.';
+					'This browser cannot run Nano right now, so cloud fallback is on and Private Pass uses regex-only redaction. Chrome with built-in on-device support can enable it.';
 		}
 		return configured
 			? message

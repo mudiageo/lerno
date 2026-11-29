@@ -26,7 +26,7 @@ I kept Lerno's existing app shell, Drizzle schema and prompt builders, then adde
 
 ## Challenges I ran into
 
-Firebase AI Logic is a client SDK, so the existing server-side generation jobs could not perform hybrid inference. I moved runtime generation into the web app and left the old provider code in place only as disclosed pre-existing code. On-device web inference also needs Chrome 139+, a flag and a preparatory download from a user gesture, so the UI includes a **Prepare model** control and a truthful capability readout.
+Firebase AI Logic is a client SDK, so the existing server-side generation jobs could not perform hybrid inference. I moved runtime generation into the web app and left the old provider code in place only as disclosed pre-existing code. On-device web inference needs a browser with built-in Gemini Nano support and a preparatory download from a user gesture, so the UI includes a **Prepare model** control and a truthful capability readout.
 
 ## Accomplishments that I'm proud of
 
