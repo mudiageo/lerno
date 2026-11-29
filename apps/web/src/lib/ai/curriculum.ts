@@ -57,42 +57,48 @@ export async function extractPdf(file: File): Promise<PdfExtraction> {
     import.meta.url
   ).toString();
 
-  const document = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
-  const texts: string[] = [];
-  const images: HybridImage[] = [];
-  const pageCount = Math.min(document.numPages, 12);
+  const loadingTask = pdfjs.getDocument({ data: await file.arrayBuffer() });
+  const document = await loadingTask.promise;
+  try {
+    const texts: string[] = [];
+    const images: HybridImage[] = [];
+    const pageCount = Math.min(document.numPages, 12);
 
-  for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
-    const page = await document.getPage(pageNumber);
-    const content = await page.getTextContent();
-    const pageText = content.items
-      .map((item) => ('str' in item ? item.str : ''))
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    texts.push(pageText);
+    for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const pageText = content.items
+        .map((item) => ('str' in item ? item.str : ''))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      texts.push(pageText);
 
-    // Scanned prospectuses have little text layer. Keep only a few pages so
-    // the on-device multimodal call stays small.
-    if (pageText.length < 80 && images.length < 3) {
-      const viewport = page.getViewport({ scale: 1.2 });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
-      const context = canvas.getContext('2d');
-      if (context) {
-        await page.render({ canvasContext: context, canvas, viewport }).promise;
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
-        images.push({
-          mimeType: 'image/jpeg',
-          data: dataUrl.slice(dataUrl.indexOf(',') + 1),
-        });
+      // Scanned prospectuses have little text layer. Keep only a few pages so
+      // the on-device multimodal call stays small.
+      if (pageText.length < 80 && images.length < 3) {
+        const viewport = page.getViewport({ scale: 1.2 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        const context = canvas.getContext('2d');
+        if (context) {
+          await page.render({ canvasContext: context, canvas, viewport }).promise;
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+          images.push({
+            mimeType: 'image/jpeg',
+            data: dataUrl.slice(dataUrl.indexOf(',') + 1),
+          });
+        }
       }
     }
-  }
 
-  await document.destroy();
-  return { text: texts.join('\n\n').slice(0, 40_000), images, pageCount: document.numPages };
+    return { text: texts.join('\n\n').slice(0, 40_000), images, pageCount: document.numPages };
+  } finally {
+    // pdf.js v6 exposes destroy() on the loading task, not the document proxy.
+    // Cleanup is best-effort and must never block a successful extraction.
+    await loadingTask.destroy().catch(() => undefined);
+  }
 }
 
 export async function fetchGoogleDriveText(link: string): Promise<PdfExtraction> {
