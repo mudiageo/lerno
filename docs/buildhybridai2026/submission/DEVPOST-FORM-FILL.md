@@ -6,6 +6,17 @@ Paste-ready copy for the fields shown in the submission form. Verify word limits
 
 ## Elevator pitch
 
+### For the live tagline field (120 characters — paste this)
+
+Turn notes into flashcards and exam feedback with on-device AI offline, cloud AI when needed, and visible source labels.
+
+Alternatives if you prefer a different angle (all under 140 characters):
+
+- 116 chars: `Turn notes into flashcards and exam feedback with AI that works offline, keeps data private, and shows where it ran.`
+- 104 chars: `Hybrid AI study tools: notes into flashcards offline on-device, deeper in the cloud, private by default.`
+
+### Longer variants if the field is not a short tagline
+
 ### One sentence
 
 Lerno turns students' notes into flashcards and exam feedback with Firebase AI Logic — on-device when offline or private, in the cloud when depth is needed, and always labelled.
