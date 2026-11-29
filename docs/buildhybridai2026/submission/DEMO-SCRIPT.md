@@ -1,14 +1,35 @@
-# Demo script (≤3 minutes, public YouTube)
+# Demo video — record now (≤3:00, YouTube)
 
-The entrant records and uploads this. Keep it under three minutes.
+Only the **first 3 minutes** are reviewed. Target **2:45**. Upload immediately after recording: YouTube processing can take hours, and the submission freezes at **30 Nov, 22:00 UTC**.
 
-1. **0:00–0:20** — "This is Lerno. Students already use it for notes, quizzes and past questions. The problem: AI help usually stops working offline, and sensitive notes get sent to the cloud."
-2. **0:20–0:40** — Open `/hybrid`. Show the capability badge and per-answer source badges. Press **Prepare model** and explain that Chrome's on-device model is now ready.
-3. **0:40–1:10** — Paste notes into Offline Revision Pack, generate flashcards, show the `ON_DEVICE` badge. Turn off the network with the page still loaded and generate another pack. Show the queued state and sync after reconnect.
-4. **1:10–1:35** — Private Pass: paste a note containing a name and matric number. Show the masked output and "kept on device" count.
-5. **1:35–1:55** — Instant + Enhanced: show the fast answer badge, then the deeper `IN_CLOUD` answer. Explain Private Pass ran first.
-6. **1:55–2:20** — Curriculum Bootstrap: upload a short prospectus PDF or paste a Drive link. Show structured courses, private-pass summary, editable preview, then confirm.
-7. **2:20–2:40** — Snap-and-Mark if built: photograph a past question and answer, show on-device marking and any cloud escalation.
-8. **2:40–2:55** — Show the data-saved counter and the public repo/licence. End with the demo URL and a one-line reminder that all inference is Firebase AI Logic.
+## Pre-flight (before pressing record)
 
-Do not show `.env`, debug tokens, console secrets, private emails, or student PII.
+1. **Free memory.** Close spare Chrome tabs. This machine has ~8 GB total and very little free; the on-device model download needs room.
+2. **Browser:** current Chrome Desktop (158 here). **No browser flag is required.** Open `https://lerno.mudiageo.tech/hybrid` in your normal profile.
+3. **Prepare the model:** click **Prepare model** once and wait until the capability badge reads **On-device model ready**. Keep that tab open. If it stays _unavailable_, use the fallback line in shot 2 — never claim `ON_DEVICE` when the badge says otherwise.
+4. **Signed-in check:** in another tab, sign in with `judge@lerno.app` / `HybridJudge2026!`, confirm `/ai-tools` and `/ai-tools/history` show the seeded courses and results, then close that tab. You will sign in on camera at shot 7.
+5. **Recorder:** full screen at 1080p (Windows Game Bar: `Win+Alt+R`), notifications muted, no password-manager popups.
+6. **Never show** `.env`, console secrets, App Check debug tokens, real student data or private emails. The demo account password is public by design; that is fine.
+
+## Shot list
+
+| Time      | Action                    | Say / show                                                                                                                                                                                                                                |
+| --------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0:00–0:15 | Face camera, then the app | "Lerno already helped students with notes, quizzes and past questions. This submission is its new Firebase AI Logic hybrid layer: useful work on-device when the network is gone, deeper cloud answers when needed, and always labelled." |
+| 0:15–0:30 | `/hybrid`, logged out     | Show the capability badge, **WEB CONFIG LOADED**, and the four tool tabs. "No account needed to try this."                                                                                                                                |
+| 0:30–0:55 | Revision Pack             | Paste: `Binary search works on a sorted array by comparing the middle element and halving the range. O(log n) time, O(1) space iterative.` Pick a course/topic, click **Generate pack**, point at the `ON_DEVICE` badge.                  |
+| 0:55–1:15 | Offline proof             | With the page still loaded, switch DevTools → Network → **Offline** (or turn off Wi‑Fi). Generate a second pack, show the queued/offline state, reconnect and show the sync.                                                              |
+| 1:15–1:30 | Private Pass              | Paste: `Student: Ada Example, matric DEMO/000/000 needs a study plan.` Show masked output and the **kept on device** counter. Explain that redaction runs locally before any cloud call.                                                  |
+| 1:30–1:50 | Instant + Enhanced        | Show the fast `ON_DEVICE` answer, then the deeper `IN_CLOUD` answer. "Private Pass ran first; the cloud call only happens when depth is needed."                                                                                          |
+| 1:50–2:05 | Curriculum Bootstrap      | Paste a short prospectus or upload a small PDF, click **Read curriculum**, show structured courses and the editable preview, then confirm.                                                                                                |
+| 2:05–2:15 | Snap-and-Mark             | Show a past-question photo being marked, including any `IN_CLOUD` escalation badge.                                                                                                                                                       |
+| 2:15–2:35 | Sign in on camera         | Log in with the judge account. Show `/ai-tools`, then `/ai-tools/history` with the seeded examples and kind/course/source filters. "Nothing reaches the account until a user reviews and saves it; private is the default."               |
+| 2:35–2:45 | Close                     | Show the **data saved** counter, then `github.com/mudiageo/lerno` (Apache-2.0) and `lerno.mudiageo.tech`. "Every judged inference call goes through Firebase AI Logic. Thanks."                                                           |
+
+**Fallback if the badge says unavailable:** at shot 2 say, "This browser has no on-device model, so the app truthfully falls back to Firebase AI Logic cloud and labels it `IN_CLOUD` — that is the hybrid safety behaviour." Skip the airplane-mode shot and spend that time on Private Pass and the signed-in history.
+
+## After recording
+
+- Trim to **under 3:00**; export MP4 1080p.
+- Upload to YouTube as **public or unlisted, no password**, paste the URL into Devpost, then submit before **22:00 UTC**.
+- Keep `https://lerno.mudiageo.tech` public and free through 16 Dec.
