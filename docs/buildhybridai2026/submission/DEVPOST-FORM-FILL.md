@@ -107,7 +107,7 @@ Leave blank.
 
 ### What date did you start this project?
 
-_[Fill in the project's original start date as MM-DD-YY — required]_
+03-20-26 — the date of the repository's first commit (`4ba2496`, "initial commit monorepo setup"), the earliest verifiable start. If you began work before that date, substitute your actual start date.
 
 ### Is your project new, or did it exist before Nov 11, 2026?
 
