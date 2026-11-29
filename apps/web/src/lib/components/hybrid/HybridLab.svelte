@@ -4,7 +4,7 @@
 	import { Input } from '@lerno/ui/components/ui/input';
 	import { Separator } from '@lerno/ui/components/ui/separator';
 	import { Textarea } from '@lerno/ui/components/ui/textarea';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { useSession } from '#lib/auth.svelte.js';
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import Download from '@lucide/svelte/icons/download';
@@ -57,6 +57,8 @@
 
 	type TabId = (typeof TABS)[number]['id'];
 
+	let { initialTab }: { initialTab?: TabId } = $props();
+
 	const sessionStore = useSession();
 	const session = $derived($sessionStore);
 	const signedIn = $derived(!!session.data?.user?.id);
@@ -66,7 +68,17 @@
 	let online = $state(true);
 	let busy = $state(false);
 	let error = $state('');
-	let activeTab = $state<TabId>('revision');
+	let activeTab = $state<TabId>(untrack(() => initialTab ?? 'revision'));
+	const validInitialTab = $derived(
+		initialTab && TABS.some((tab) => tab.id === initialTab) ? initialTab : null
+	);
+
+	$effect(() => {
+		if (validInitialTab) {
+			activeTab = validInitialTab;
+		}
+	});
+
 	let stats = $state<DataSavedStats>({
 		onDeviceAnswers: 0,
 		cloudAnswers: 0,

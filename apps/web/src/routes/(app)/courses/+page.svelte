@@ -27,6 +27,7 @@
 	import Users from '@lucide/svelte/icons/users';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 
 	const courses = $derived(await getMyCourses({}));
 
@@ -144,6 +145,10 @@
 				<Button onclick={() => (addOpen = true)} class="gap-2">
 					<Plus class="size-4" />
 					Add Your First Course
+				</Button>
+				<Button href="/settings/curriculum" variant="outline" class="gap-2">
+					<Sparkles class="size-4" />
+					Import prospectus
 				</Button>
 			</div>
 		{:else}

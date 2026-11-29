@@ -1,7 +1,7 @@
-import { command, getRequestEvent } from '$app/server';
+import { command, getRequestEvent, query } from '$app/server';
 import { db } from '@lerno/db';
 import { posts, userCourses } from '@lerno/db/schema';
-import { and, eq } from '@lerno/db/drizzle';
+import { and, desc, eq, sql } from '@lerno/db/drizzle';
 import * as v from 'valibot';
 
 const RevisionCardSchema = v.object({
@@ -190,3 +190,48 @@ export const saveMarkingResult = command(MarkingResultSchema, async (input) => {
 
   return { saved: true };
 });
+
+/**
+ * Private tutor/mark results are stored as hidden text posts. This read path is
+ * author-scoped so the app can show a useful history without exposing them to
+ * the global feed.
+ */
+export const getPrivateStudyHistory = query(
+  v.object({ limit: v.optional(v.number()) }),
+  async ({ limit }) => {
+    const userId = requireUserId();
+    const take = Math.min(Math.max(Math.trunc(limit ?? 30), 1), 50);
+
+    const rows = await (db as any)
+      .select({
+        id: posts.id,
+        content: posts.content,
+        topicTags: posts.topicTags,
+        createdAt: posts.createdAt,
+        courseCode: userCourses.code,
+      })
+      .from(posts)
+      .leftJoin(userCourses, eq(posts.courseId as any, userCourses.id as any))
+      .where(
+        and(
+          eq(posts.authorId as any, userId),
+          eq(posts.isVisible as any, false),
+          sql`${posts.content}->>'kind' in ('tutor-exchange', 'snap-and-mark')`
+        )
+      )
+      .orderBy(desc(posts.createdAt))
+      .limit(take);
+
+    return rows.map((row: any) => ({
+      id: row.id,
+      kind: row.content?.kind === 'snap-and-mark' ? 'snap-and-mark' : 'tutor-exchange',
+      question: String(row.content?.question ?? ''),
+      body: String(row.content?.body ?? ''),
+      source: typeof row.content?.source === 'string' ? row.content.source : '',
+      escalatedToCloud: row.content?.escalatedToCloud === true,
+      courseCode: row.courseCode ?? '',
+      topic: Array.isArray(row.topicTags) ? String(row.topicTags[0] ?? '') : '',
+      createdAt: row.createdAt?.toISOString?.() ?? new Date().toISOString(),
+    }));
+  }
+);

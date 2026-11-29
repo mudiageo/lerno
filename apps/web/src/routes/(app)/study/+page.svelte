@@ -7,6 +7,7 @@
 	import Clock from '@lucide/svelte/icons/clock';
 	import BarChart3 from '@lucide/svelte/icons/bar-chart-3';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import History from '@lucide/svelte/icons/history';
 	import { useSession } from '#lib/auth.svelte.js';
 	import { Button } from '@lerno/ui/components/ui/button';
 	import { Skeleton } from '@lerno/ui/components/ui/skeleton';
@@ -114,14 +115,26 @@
 				</ModeCard>
 
 				<ModeCard
-					title="Hybrid Lab"
-					description="On-device and cloud Firebase AI Logic study tools for extracting courses, generating quizzes, and more."
+					title="AI Tools"
+					description="Generate revision packs, redact private notes, tutor and mark work with Firebase AI Logic."
 					badge="NEW"
 					badgeVariant="outline"
-					onchoose={() => goto('/hybrid')}
+					onchoose={() => goto('/ai-tools')}
 				>
 					{#snippet icon()}
 						<Sparkles class="size-6 text-brand-500" />
+					{/snippet}
+				</ModeCard>
+
+				<ModeCard
+					title="AI History"
+					description="Review private tutor and marking results saved to your account."
+					badge="Private"
+					badgeVariant="outline"
+					onchoose={() => goto('/ai-tools/history')}
+				>
+					{#snippet icon()}
+						<History class="size-6 text-brand-500" />
 					{/snippet}
 				</ModeCard>
 			</div>

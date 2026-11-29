@@ -14,6 +14,7 @@
 	import Database from '@lucide/svelte/icons/database';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import LogOut from '@lucide/svelte/icons/log-out';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { goto } from '$app/navigation';
 	import { authClient } from '#lib/auth.svelte.js';
 
@@ -48,6 +49,12 @@
 		{
 			title: 'Learning Tools',
 			items: [
+				{
+					href: '/ai-tools',
+					icon: Sparkles,
+					label: 'Hybrid AI Tools',
+					desc: 'Revision packs, Private Pass, tutoring and marking'
+				},
 				{
 					href: '/settings/curriculum',
 					icon: BookOpen,

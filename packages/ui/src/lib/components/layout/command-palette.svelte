@@ -6,6 +6,8 @@
   import FileText from '@lucide/svelte/icons/file-text';
   import Users from '@lucide/svelte/icons/users';
   import Search from '@lucide/svelte/icons/search';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import History from '@lucide/svelte/icons/history';
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
   let query = $state('');
@@ -35,6 +37,10 @@
         <FileText class="mr-2 size-4" />
         Generate Mock Exam
       </Command.Item>
+      <Command.Item onSelect={() => navigate('/ai-tools')}>
+        <Sparkles class="mr-2 size-4" />
+        Open Hybrid AI Tools
+      </Command.Item>
     </Command.Group>
 
     <Command.Group heading="Navigation">
@@ -49,6 +55,10 @@
       <Command.Item onSelect={() => navigate('/communities')}>
         <Users class="mr-2 size-4" />
         Communities
+      </Command.Item>
+      <Command.Item onSelect={() => navigate('/ai-tools/history')}>
+        <History class="mr-2 size-4" />
+        Private AI History
       </Command.Item>
     </Command.Group>
   </Command.List>
