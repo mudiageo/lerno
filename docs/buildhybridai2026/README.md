@@ -8,10 +8,10 @@ Working packet for entering the existing Lerno app in the Firebase Hybrid AI Hac
 - Entrant facts and design decisions: **done** (`docs/DECISIONS.md`)
 - Feature spec and build order: **done** (`docs/IMPLEMENTATION-PLAN.md`)
 - Firebase AI Logic runtime and all judged features: **implemented** (`apps/web/src/lib/ai/*`, `/hybrid`)
-- Existing-app disclosure and description draft: **done** (`submission/`)
+- Existing-app disclosure, description draft, elevator pitch, form fill and 3:2 thumbnail: **done** (`submission/`)
 - OSS licence: **done** (root `LICENSE`, root `license: Apache-2.0`)
-- Final validation and deployment verification: **in progress**
-- Devpost form: **not started** (needs logged-in field limits)
+- Final validation and deployment verification: **done** (`vp check`, both builds, live routes)
+- Devpost form: **copy ready** in `submission/DEVPOST-FORM-FILL.md`; still needs the logged-in submit, personal fields and video URL
 - YouTube demo: **not recorded** (script in `submission/DEMO-SCRIPT.md`)
 
 ## Deadline
@@ -26,7 +26,7 @@ Working packet for entering the existing Lerno app in the Firebase Hybrid AI Hac
 - `docs/DECISIONS.md` — entrant facts and every product/architecture decision made so far.
 - `docs/IMPLEMENTATION-PLAN.md` — what to build, in what order, with exact SDK and env details.
 - `research/evidence-ledger.csv` — official URLs actually opened, with access date.
-- `submission/` — description draft, Devpost answer bank, existing-app disclosure and demo script.
+- `submission/` — description draft, Devpost answer bank, field-by-field form fill, existing-app disclosure, 3:2 JPEG thumbnail and demo script.
 
 ## Continuation note
 
