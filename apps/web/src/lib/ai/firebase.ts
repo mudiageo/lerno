@@ -43,6 +43,47 @@ import {
 const DEFAULT_CLOUD_MODEL = 'gemini-3.5-flash-lite';
 const APP_NAME = 'lerno-hybrid-ai';
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const ON_DEVICE_INIT_TIMEOUT_MS = 8_000;
+const CLOUD_GENERATE_TIMEOUT_MS = 45_000;
+
+/** Metadata-only logs: never include prompts, document text, file names or tokens. */
+function logAi(stage: string, details?: Record<string, unknown>): void {
+  if (details) console.info(`[hybrid:ai] ${stage}`, details);
+  else console.info(`[hybrid:ai] ${stage}`);
+}
+
+/** Prevents a stalled SDK call from leaving the UI spinner running forever. */
+async function withTimeout<T>(work: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`${label} timed out after ${timeoutMs}ms.`)),
+      timeoutMs
+    );
+  });
+
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Chrome's initializeDeviceModel() can wait for a multi-minute download. Private
+ * Pass must fail closed quickly instead of leaving the UI spinning forever.
+ */
+async function initialiseDeviceModelWithTimeout(
+  model: GenerativeModel,
+  onDownloadProgress?: (progress: number) => void
+): Promise<void> {
+  await withTimeout(
+    model.initializeDeviceModel(onDownloadProgress),
+    ON_DEVICE_INIT_TIMEOUT_MS,
+    'On-device model initialisation'
+  );
+  logAi('device-init:done');
+}
 
 export const HYBRID_MODES = {
   private: InferenceMode.ONLY_ON_DEVICE,
@@ -79,6 +120,7 @@ export interface HybridGenerateOptions {
   systemInstruction?: string;
   cloudModel?: string;
   responseJsonSchema?: SchemaRequest;
+  maxOutputTokens?: number;
   images?: HybridImage[];
   onDownloadProgress?: (progress: number) => void;
 }
@@ -167,6 +209,7 @@ function initialiseAppCheck(app: FirebaseApp): void {
     );
   }
 
+  logAi('appcheck:init', { provider: providerName, debug: debugEnabled });
   initializeAppCheck(app, {
     provider,
     isTokenAutoRefreshEnabled: true,
@@ -189,6 +232,7 @@ function getFirebaseApp(): FirebaseApp {
 
   const existing = getApps().find((app) => app.name === APP_NAME);
   const app = existing ?? initializeApp(config, APP_NAME);
+  logAi('app:ready', { reused: !!existing });
   initialiseAppCheck(app);
   return app;
 }
@@ -200,6 +244,7 @@ export function getLernoAI(): AI {
     backend: new GoogleAIBackend(),
     useLimitedUseAppCheckTokens: true,
   });
+  logAi('client:ready');
   return cachedAI;
 }
 
@@ -208,22 +253,26 @@ export function createHybridModel(
     mode?: LernoInferenceMode;
     cloudModel?: string;
     responseJsonSchema?: SchemaRequest;
+    maxOutputTokens?: number;
   } = {}
 ): GenerativeModel {
   const mode = options.mode ?? 'hybrid';
   const inferenceMode = HYBRID_MODES[mode];
   const cloudModel = options.cloudModel ?? DEFAULT_CLOUD_MODEL;
 
-  const inCloudParams: ModelParams = {
-    model: cloudModel,
+  const generationConfig: GenerationConfig = {
     ...(options.responseJsonSchema
       ? {
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: options.responseJsonSchema,
-          } satisfies GenerationConfig,
+          responseMimeType: 'application/json',
+          responseSchema: options.responseJsonSchema,
         }
       : {}),
+    ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
+  };
+
+  const inCloudParams: ModelParams = {
+    model: cloudModel,
+    ...(options.responseJsonSchema || options.maxOutputTokens ? { generationConfig } : {}),
   };
 
   const onDeviceParams = options.responseJsonSchema
@@ -361,22 +410,28 @@ export async function generateWithFirebaseAI(
   options: HybridGenerateOptions
 ): Promise<HybridGenerationResult> {
   const mode = options.mode ?? 'hybrid';
+  logAi('generate:model', { mode });
   const model = createHybridModel({
     mode,
     cloudModel: options.cloudModel,
     responseJsonSchema: options.responseJsonSchema,
+    maxOutputTokens: options.maxOutputTokens,
   });
 
   if (mode === 'private') {
+    logAi('device-init:start');
     try {
-      await model.initializeDeviceModel(options.onDownloadProgress);
+      await initialiseDeviceModelWithTimeout(model, options.onDownloadProgress);
     } catch {
+      logAi('device-init:failed', { timeoutMs: ON_DEVICE_INIT_TIMEOUT_MS });
       throw new Error('No on-device model is available. Use Hybrid mode to allow cloud fallback.');
     }
   } else if (mode === 'hybrid') {
     // Do not block the first response on a multi-minute download. The SDK
     // falls back to cloud automatically while the device model downloads.
+    logAi('device-init:background');
     void model.initializeDeviceModel(options.onDownloadProgress).catch((error) => {
+      logAi('device-init:background-failed');
       console.info('On-device model not ready; cloud fallback is available.', error);
     });
   }
@@ -385,16 +440,37 @@ export async function generateWithFirebaseAI(
     ? `${options.systemInstruction}\n\n${options.prompt}`
     : options.prompt;
 
-  const result = await model.generateContent({
-    contents: [{ role: 'user', parts: buildParts(prompt, options.images) }],
+  logAi('generate:start', {
+    mode,
+    images: options.images?.length ?? 0,
+    schema: !!options.responseJsonSchema,
+  });
+  const result = await withTimeout(
+    model.generateContent({
+      contents: [{ role: 'user', parts: buildParts(prompt, options.images) }],
+    }),
+    CLOUD_GENERATE_TIMEOUT_MS,
+    'Inference'
+  ).catch((error: unknown) => {
+    logAi('generate:failed', {
+      reason: error instanceof Error ? error.message : 'unknown error',
+    });
+    throw error;
   });
 
   const text = result.response.text();
+  logAi('generate:done', {
+    mode,
+    source: result.response.inferenceSource ?? 'unknown',
+    chars: text.length,
+  });
+
   let json: unknown;
   if (options.responseJsonSchema) {
     try {
       json = JSON.parse(text);
     } catch {
+      logAi('generate:invalid-json');
       throw new Error('The model returned invalid JSON. Try again with a clearer prompt.');
     }
   }

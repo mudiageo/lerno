@@ -8,8 +8,34 @@ import * as v from 'valibot';
 // The old server job code remains in packages/jobs as disclosed pre-existing
 // code, but this submitted runtime does not enqueue it.
 
+const SEMESTERS = [
+  'first',
+  'second',
+  'summer',
+  'trimester_1',
+  'trimester_2',
+  'trimester_3',
+] as const;
+type Semester = (typeof SEMESTERS)[number];
+
+/** Human labels such as "Fall 2026" are not valid Postgres enum values. */
+function normaliseSemester(value: string): Semester {
+  const key = value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  if ((SEMESTERS as readonly string[]).includes(key)) return key as Semester;
+  if (key.startsWith('fall') || key.startsWith('autumn')) return 'first';
+  if (key.startsWith('spring')) return 'second';
+  if (key.startsWith('summer')) return 'summer';
+
+  const trimesters = key.match(/trimester_?([123])/);
+  if (trimesters) return `trimester_${trimesters[1]}` as Semester;
+  return 'first';
+}
+
 const OnboardingSchema = v.object({
-  username: v.pipe(v.string(), v.minLength(3), v.maxLength(30)),
+  username: v.pipe(v.string(), v.trim(), v.minLength(2), v.maxLength(30)),
   courses: v.array(
     v.object({
       code: v.string(),
@@ -48,15 +74,17 @@ export const completeOnboarding = command(OnboardingSchema, async (data) => {
     if (courses.length > 0) {
       // Basic deduplication for safety
       const uniqueCourses = courses.filter(
-        (c, index, self) => index === self.findIndex((t) => t.code === c.code)
+        (c, index, self) =>
+          index ===
+          self.findIndex((t) => t.code.trim().toUpperCase() === c.code.trim().toUpperCase())
       );
 
       await tx.insert(userCourses).values(
         uniqueCourses.map((c) => ({
           userId,
-          code: c.code,
-          title: c.title,
-          semester: c.semester,
+          code: c.code.trim().toUpperCase(),
+          title: c.title.trim(),
+          semester: normaliseSemester(c.semester),
           active: true,
         }))
       );

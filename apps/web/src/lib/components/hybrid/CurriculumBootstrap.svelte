@@ -62,6 +62,7 @@
 
 	let mode = $state<Mode>('pdf');
 	let busy = $state(false);
+	let stage = $state('');
 	let error = $state('');
 	let saveNote = $state('');
 
@@ -101,8 +102,11 @@
 		extraction = null;
 		rows = [];
 
+		stage = 'Checking Firebase config…';
+		console.info('[hybrid:curriculum:ui]', stage);
 		if (!isFirebaseAIConfigured()) {
 			error = 'Public Firebase web config missing. Add the values from .env.example, then reload.';
+			stage = '';
 			busy = false;
 			return;
 		}
@@ -114,13 +118,19 @@
 
 			if (mode === 'pdf') {
 				if (!pdfFile) throw new Error('Choose a PDF prospectus first.');
+				stage = 'Reading PDF…';
+				console.info('[hybrid:curriculum:ui]', stage);
 				({ text, images, pageCount } = await extractPdf(pdfFile));
 			} else if (mode === 'drive') {
+				stage = 'Downloading Drive file…';
+				console.info('[hybrid:curriculum:ui]', stage);
 				({ text, images, pageCount } = await fetchGoogleDriveText(driveLink));
 			} else {
 				text = pastedText;
 			}
 
+			stage = 'Extracting courses…';
+			console.info('[hybrid:curriculum:ui]', stage);
 			const result = await extractCurriculum({ text, images, pageCount });
 			extraction = {
 				privatePass: result.privatePass,
@@ -129,8 +139,12 @@
 				usedPageImages: result.usedPageImages
 			};
 			rows = result.courses.map((course) => newRow(course));
+			stage = 'Done';
+			console.info('[hybrid:curriculum:ui]', stage);
 		} catch (reason) {
 			error = describeError(reason);
+			stage = 'Failed';
+			console.info('[hybrid:curriculum:ui]', stage);
 		} finally {
 			busy = false;
 		}
@@ -156,6 +170,7 @@
 
 	async function confirmCourses() {
 		if (busy) return;
+		stage = '';
 		const courses = toCourses();
 		if (courses.length === 0) {
 			error = 'Add a course code and title before saving.';
@@ -256,6 +271,9 @@
 			Read curriculum
 		</Button>
 		<p class="text-xs text-muted-foreground">Private Pass runs before any cloud extraction</p>
+		{#if busy || stage}
+			<p class="text-xs text-muted-foreground">{stage || 'Working…'}</p>
+		{/if}
 	</div>
 
 	{#if error}

@@ -11,7 +11,8 @@
 
 	// Form State
 	let username = $state('');
-	let courses = $state([{ code: '', title: '', semester: 'Fall 2026' }]);
+	let trimmedUsername = $derived(username.trim());
+	let courses = $state([{ code: '', title: '', semester: 'first' }]);
 	let theme = $state('system');
 	let aiEnabled = $state(true);
 
@@ -30,7 +31,7 @@
 	}
 
 	function addCourse() {
-		courses.push({ code: '', title: '', semester: 'Fall 2026' });
+		courses.push({ code: '', title: '', semester: 'first' });
 	}
 	function removeCourse(i: number) {
 		courses.splice(i, 1);
@@ -39,9 +40,19 @@
 	async function submit() {
 		loading = true;
 		error = null;
+		if (trimmedUsername.length < 2) {
+			error = 'Username must be at least 2 characters.';
+			loading = false;
+			return;
+		}
+		if (trimmedUsername.length > 30) {
+			error = 'Username must be at most 30 characters.';
+			loading = false;
+			return;
+		}
 		try {
 			const result = await completeOnboarding({
-				username,
+				username: trimmedUsername,
 				courses: courses.filter((c) => c.code.trim() !== ''),
 				events: [], // we skip events in simple onboarding for now
 				preferences: { theme, aiEnabled }
@@ -97,9 +108,15 @@
 				id="username"
 				type="text"
 				bind:value={username}
+				minlength="2"
+				maxlength="30"
 				class="w-full rounded-xl border border-zinc-300 bg-transparent px-4 py-3 text-lg dark:border-zinc-700"
 				placeholder="johndoe"
 			/>
+			<p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">2–30 characters</p>
+			{#if trimmedUsername.length > 0 && trimmedUsername.length < 2}
+				<p class="mt-1 text-sm text-red-600 dark:text-red-400">At least 2 characters.</p>
+			{/if}
 		</div>
 	{/if}
 
@@ -113,7 +130,7 @@
 			<CurriculumBootstrap
 				compact
 				onCourses={(imported) => {
-					courses = imported.map((c) => ({ code: c.code, title: c.title, semester: 'Fall 2026' }));
+					courses = imported.map((c) => ({ code: c.code, title: c.title, semester: 'first' }));
 				}}
 			/>
 			<p class="mb-6 text-sm text-zinc-500">
