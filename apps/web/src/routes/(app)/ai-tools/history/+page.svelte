@@ -1,15 +1,53 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { Badge } from '@lerno/ui/components/ui/badge';
 	import { Button } from '@lerno/ui/components/ui/button';
+	import { Input } from '@lerno/ui/components/ui/input';
+	import { Label } from '@lerno/ui/components/ui/label';
 	import { Separator } from '@lerno/ui/components/ui/separator';
+	import * as Select from '@lerno/ui/components/ui/select';
 	import { Skeleton } from '@lerno/ui/components/ui/skeleton';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Clock3 from '@lucide/svelte/icons/clock-3';
 	import Cloud from '@lucide/svelte/icons/cloud';
+	import Globe from '@lucide/svelte/icons/globe';
 	import History from '@lucide/svelte/icons/history';
+	import Layers from '@lucide/svelte/icons/layers';
+	import Lock from '@lucide/svelte/icons/lock';
 	import ScanLine from '@lucide/svelte/icons/scan-line';
+	import Search from '@lucide/svelte/icons/search';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
-	import { getPrivateStudyHistory } from '../../../hybrid/hybrid.remote';
+	import { getPrivateStudyHistory, listCourseOptions } from '../../../hybrid/hybrid.remote';
+
+	type CourseOption = { code: string; title: string };
+	type HistoryKind = 'all' | 'tutor-exchange' | 'snap-and-mark' | 'revision-pack';
+
+	let kind = $state('all');
+	let courseCode = $state('all');
+	let source = $state('all');
+	let search = $state('');
+	let courses = $state<CourseOption[]>([]);
+
+	onMount(() => {
+		void listCourseOptions({}).then(
+			(options) => (courses = options),
+			() => (courses = [])
+		);
+	});
+
+	function clearFilters() {
+		kind = 'all';
+		courseCode = 'all';
+		source = 'all';
+		search = '';
+	}
+
+	function matchesSource(value: string, filter: string): boolean {
+		if (filter === 'all') return true;
+		const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
+		if (filter === 'unknown') return !normalized || normalized === 'unknown';
+		return normalized === filter || normalized.includes(filter);
+	}
 
 	function formatCreatedAt(value: string): string {
 		const date = new Date(value);
@@ -21,7 +59,15 @@
 	}
 
 	function kindLabel(kind: string): string {
+		if (kind === 'revision-pack') return 'Revision pack';
 		return kind === 'snap-and-mark' ? 'Marking' : 'Tutor';
+	}
+
+	function kindTrigger(kind: string): string {
+		if (kind === 'revision-pack') return 'Revision packs';
+		if (kind === 'snap-and-mark') return 'Snap-and-Mark';
+		if (kind === 'tutor-exchange') return 'Tutoring';
+		return 'All kinds';
 	}
 </script>
 
@@ -49,8 +95,94 @@
 	</div>
 
 	<div class="p-4 md:p-6">
+		<div class="mb-5 space-y-3 rounded-2xl border border-border bg-card p-3">
+			<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+				<div class="space-y-1.5">
+					<Label for="history-kind" class="text-[11px] font-bold tracking-wide uppercase">
+						Kind
+					</Label>
+					<Select.Root type="single" bind:value={kind}>
+						<Select.Trigger id="history-kind" class="w-full">
+							{kindTrigger(kind)}
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Item value="all">All kinds</Select.Item>
+							<Select.Item value="tutor-exchange">Tutoring</Select.Item>
+							<Select.Item value="snap-and-mark">Snap-and-Mark</Select.Item>
+							<Select.Item value="revision-pack">Revision packs</Select.Item>
+						</Select.Content>
+					</Select.Root>
+				</div>
+				<div class="space-y-1.5">
+					<Label for="history-course" class="text-[11px] font-bold tracking-wide uppercase">
+						Course
+					</Label>
+					<Select.Root type="single" bind:value={courseCode}>
+						<Select.Trigger id="history-course" class="w-full">
+							{courseCode === 'all' ? 'All courses' : courseCode}
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Item value="all">All courses</Select.Item>
+							{#each courses as course (course.code)}
+								<Select.Item value={course.code}>
+									{course.code} · {course.title}
+								</Select.Item>
+							{/each}
+						</Select.Content>
+					</Select.Root>
+				</div>
+				<div class="space-y-1.5">
+					<Label for="history-source" class="text-[11px] font-bold tracking-wide uppercase">
+						Source
+					</Label>
+					<Select.Root type="single" bind:value={source}>
+						<Select.Trigger id="history-source" class="w-full">
+							{source === 'all'
+								? 'All sources'
+								: source === 'on_device'
+									? 'On device'
+									: source === 'in_cloud'
+										? 'In cloud'
+										: 'Unknown'}
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Item value="all">All sources</Select.Item>
+							<Select.Item value="on_device">On device</Select.Item>
+							<Select.Item value="in_cloud">In cloud</Select.Item>
+							<Select.Item value="unknown">Unknown</Select.Item>
+						</Select.Content>
+					</Select.Root>
+				</div>
+			</div>
+			<div class="relative">
+				<Search
+					class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+				/>
+				<Input
+					id="history-search"
+					class="pl-9"
+					bind:value={search}
+					placeholder="Search questions, answers, topics…"
+					aria-label="Search AI history"
+				/>
+			</div>
+		</div>
+
 		<svelte:boundary>
-			{@const items = await getPrivateStudyHistory({ limit: 30 })}
+			{@const items = await getPrivateStudyHistory({
+				limit: 50,
+				kind: kind as HistoryKind,
+				courseCode: courseCode === 'all' ? undefined : courseCode
+			})}
+			{@const term = search.trim().toLowerCase()}
+			{@const filtered = items.filter(
+				(item) =>
+					(!term ||
+						[item.question, item.body, item.topic, item.courseCode].some((value) =>
+							value.toLowerCase().includes(term)
+						)) &&
+					matchesSource(item.source, source)
+			)}
 
 			{#if items.length === 0}
 				<div
@@ -67,23 +199,58 @@
 					</p>
 					<Button href="/ai-tools" class="mt-5">Go to AI Tools</Button>
 				</div>
+			{:else if filtered.length === 0}
+				<div
+					class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted/20 px-6 py-12 text-center"
+				>
+					<div
+						class="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground"
+					>
+						<History class="size-6" />
+					</div>
+					<h2 class="mt-4 text-base font-semibold text-foreground">No matching AI history</h2>
+					<p class="mt-2 max-w-sm text-sm text-muted-foreground">
+						No saved results match the current filters. Try a different kind, course, source or
+						search term.
+					</p>
+					<Button variant="outline" class="mt-5" onclick={clearFilters}>Clear filters</Button>
+				</div>
 			{:else}
 				<div class="space-y-4">
-					{#each items as item (item.id)}
+					{#each filtered as item (item.id)}
 						<article class="rounded-2xl border border-border bg-card p-4 md:p-5">
 							<div class="flex flex-wrap items-start justify-between gap-3">
 								<div class="flex flex-wrap items-center gap-2">
 									<Badge
-										variant={item.kind === 'snap-and-mark' ? 'secondary' : 'outline'}
+										variant={item.kind === 'tutor-exchange' ? 'outline' : 'secondary'}
 										class="gap-1"
 									>
 										{#if item.kind === 'snap-and-mark'}
 											<ScanLine class="size-3" />
+										{:else if item.kind === 'revision-pack'}
+											<Layers class="size-3" />
 										{:else}
 											<Sparkles class="size-3" />
 										{/if}
 										{kindLabel(item.kind)}
 									</Badge>
+									<Badge
+										variant={item.visibility === 'shared' ? 'outline' : 'secondary'}
+										class="gap-1 text-[10px]"
+									>
+										{#if item.visibility === 'shared'}
+											<Globe class="size-3" />
+											Shared
+										{:else}
+											<Lock class="size-3" />
+											Private
+										{/if}
+									</Badge>
+									{#if item.kind === 'revision-pack' && typeof item.cardCount === 'number'}
+										<Badge variant="secondary" class="text-[10px]">
+											{item.cardCount} {item.cardCount === 1 ? 'card' : 'cards'}
+										</Badge>
+									{/if}
 									{#if item.courseCode}
 										<Badge variant="outline" class="font-mono text-[10px] tracking-wide">
 											{item.courseCode}

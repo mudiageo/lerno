@@ -12,7 +12,8 @@
 		courses = [],
 		label = 'Course code',
 		placeholder = 'Select or type a course code',
-		disabled = false
+		disabled = false,
+		onValueChange
 	}: {
 		id: string;
 		value?: string;
@@ -20,6 +21,7 @@
 		label?: string;
 		placeholder?: string;
 		disabled?: boolean;
+		onValueChange?: (value: string) => void;
 	} = $props();
 
 	const optionsId = $derived(`${id}-course-options`);
@@ -41,6 +43,11 @@
 		value = course.code;
 		open = false;
 		search = '';
+		onValueChange?.(course.code);
+	}
+
+	function handleInput(event: Event) {
+		onValueChange?.((event.currentTarget as HTMLInputElement).value);
 	}
 </script>
 
@@ -54,6 +61,7 @@
 			autocomplete="off"
 			{placeholder}
 			{disabled}
+			oninput={handleInput}
 		/>
 		<InputGroup.Addon align="inline-end">
 			<InputGroup.Button

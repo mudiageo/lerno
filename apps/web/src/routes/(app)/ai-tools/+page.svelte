@@ -2,18 +2,24 @@
 	import { page } from '$app/state';
 	import { Badge } from '@lerno/ui/components/ui/badge';
 	import { Button } from '@lerno/ui/components/ui/button';
+	import { Input } from '@lerno/ui/components/ui/input';
 	import * as Tabs from '@lerno/ui/components/ui/tabs';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import Compass from '@lucide/svelte/icons/compass';
 	import FlaskConical from '@lucide/svelte/icons/flask-conical';
 	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
 	import History from '@lucide/svelte/icons/history';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import ScanLine from '@lucide/svelte/icons/scan-line';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Zap from '@lucide/svelte/icons/zap';
+	import { onMount } from 'svelte';
+	import { hybridCourseContext } from '#lib/ai/course-context.svelte.js';
+	import CoursePicker from '#lib/components/hybrid/CoursePicker.svelte';
 	import CurriculumBootstrap from '#lib/components/hybrid/CurriculumBootstrap.svelte';
 	import HybridLab from '#lib/components/hybrid/HybridLab.svelte';
+	import { listCourseOptions } from '../../hybrid/hybrid.remote';
 
 	type LabTool = 'revision' | 'private' | 'instant' | 'mark';
 
@@ -21,6 +27,21 @@
 		page.url.searchParams.get('tab') === 'curriculum' ? 'curriculum' : 'lab'
 	);
 	let requestedTool = $state<LabTool>('revision');
+
+	let courseOptions = $state<Array<{ code: string; title: string }>>([]);
+
+	async function loadCourseOptions() {
+		try {
+			courseOptions = await listCourseOptions({});
+		} catch {
+			courseOptions = [];
+		}
+	}
+
+	onMount(() => {
+		hybridCourseContext.load();
+		void loadCourseOptions();
+	});
 
 	const quickActions: Array<{
 		id: LabTool;
@@ -151,13 +172,62 @@
 			</div>
 		</section>
 
-		<Tabs.Root value={activeTab} onValueChange={(value) => (activeTab = value as 'lab' | 'curriculum')}>
+		<Tabs.Root
+			value={activeTab}
+			onValueChange={(value) => (activeTab = value as 'lab' | 'curriculum')}
+		>
 			<Tabs.List class="grid w-full grid-cols-2">
 				<Tabs.Trigger value="lab">AI Lab</Tabs.Trigger>
 				<Tabs.Trigger value="curriculum">Curriculum</Tabs.Trigger>
 			</Tabs.List>
 
 			<Tabs.Content value="lab" class="mt-4 space-y-4">
+				<section
+					class="rounded-2xl border border-border bg-card p-4"
+					aria-labelledby="working-course-heading"
+				>
+					<div class="flex flex-wrap items-start justify-between gap-3">
+						<div class="min-w-0">
+							<h2 id="working-course-heading" class="text-sm font-semibold text-foreground">
+								Working course
+							</h2>
+							<p class="mt-0.5 text-xs text-muted-foreground">
+								Reused by every AI Lab tool on this device. No account needed.
+							</p>
+						</div>
+						<Button
+							variant="ghost"
+							size="sm"
+							class="gap-1.5"
+							onclick={() => hybridCourseContext.clear()}
+							disabled={!hybridCourseContext.code && !hybridCourseContext.topic}
+						>
+							<RotateCcw class="size-4" />
+							Clear
+						</Button>
+					</div>
+					<div class="mt-3 grid gap-3 sm:grid-cols-2">
+						<CoursePicker
+							id="working-course-code"
+							bind:value={hybridCourseContext.code}
+							courses={courseOptions}
+							label="Course code"
+							placeholder="CS101"
+							onValueChange={(code) => hybridCourseContext.setCode(code)}
+						/>
+						<div class="space-y-1.5">
+							<label for="working-course-topic" class="text-xs font-medium text-foreground">
+								Topic
+							</label>
+							<Input
+								id="working-course-topic"
+								value={hybridCourseContext.topic}
+								placeholder="Big-O notation"
+								oninput={(event) => hybridCourseContext.setTopic(event.currentTarget.value)}
+							/>
+						</div>
+					</div>
+				</section>
 				<HybridLab initialTab={requestedTool} />
 			</Tabs.Content>
 
@@ -177,7 +247,7 @@
 				{#each flowLinks as link (link.href)}
 					<a
 						href={link.href}
-						class="group rounded-xl border border-border bg-card p-4 transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						class="group rounded-xl border border-border bg-card p-4 transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 					>
 						<div class="flex items-center justify-between gap-2">
 							<div
