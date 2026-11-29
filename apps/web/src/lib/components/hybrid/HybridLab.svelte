@@ -42,11 +42,13 @@
 	} from '#lib/ai/firebase.js';
 	import { maskObviousIdentifiers, runPrivatePass, type PrivatePassResult } from '#lib/ai/privacy.js';
 	import {
+		listCourseOptions,
 		saveMarkingResult,
 		saveTutorExchange,
 		syncRevisionPacks
 	} from '../../../routes/hybrid/hybrid.remote';
 	import CapabilityBadge from './CapabilityBadge.svelte';
+	import CoursePicker from './CoursePicker.svelte';
 
 	const TABS = [
 		{ id: 'revision', label: 'Revision Pack', icon: Sparkles },
@@ -56,12 +58,30 @@
 	] as const;
 
 	type TabId = (typeof TABS)[number]['id'];
+	type CourseOption = { code: string; title: string };
 
 	let { initialTab }: { initialTab?: TabId } = $props();
 
 	const sessionStore = useSession();
 	const session = $derived($sessionStore);
 	const signedIn = $derived(!!session.data?.user?.id);
+
+	let courseOptions = $state<CourseOption[]>([]);
+	let courseOptionsLoaded = false;
+
+	async function loadCourseOptions() {
+		try {
+			courseOptions = await listCourseOptions({});
+		} catch {
+			courseOptions = [];
+		}
+	}
+
+	$effect(() => {
+		if (!signedIn || courseOptionsLoaded) return;
+		courseOptionsLoaded = true;
+		void loadCourseOptions();
+	});
 
 	let capability = $state<OnDeviceCapability | null>(null);
 	let configured = $state(false);
@@ -470,8 +490,13 @@
 		<div id="lab-panel-revision" role="tabpanel" aria-labelledby="lab-tab-revision" class="space-y-4">
 			<div class="grid gap-3 sm:grid-cols-2">
 				<div class="space-y-1.5">
-					<label for="rev-code" class="text-xs font-medium text-foreground">Course code</label>
-					<Input id="rev-code" bind:value={revision.courseCode} placeholder="CS101" />
+					<CoursePicker
+						id="revision-course"
+						bind:value={revision.courseCode}
+						courses={courseOptions}
+						label="Course code"
+						placeholder="CS101"
+					/>
 				</div>
 				<div class="space-y-1.5">
 					<label for="rev-topic" class="text-xs font-medium text-foreground">Topic</label>
@@ -585,8 +610,13 @@
 			</div>
 			<div class="grid gap-3 sm:grid-cols-2">
 				<div class="space-y-1.5">
-					<label for="tutor-code" class="text-xs font-medium text-foreground">Course code</label>
-					<Input id="tutor-code" bind:value={tutor.courseCode} placeholder="CS101" />
+					<CoursePicker
+						id="tutor-course"
+						bind:value={tutor.courseCode}
+						courses={courseOptions}
+						label="Course code"
+						placeholder="CS101"
+					/>
 				</div>
 				<div class="space-y-1.5">
 					<label for="tutor-topic" class="text-xs font-medium text-foreground">Topic</label>
@@ -633,8 +663,13 @@
 		<div id="lab-panel-mark" role="tabpanel" aria-labelledby="lab-tab-mark" class="space-y-4">
 			<div class="grid gap-3 sm:grid-cols-2">
 				<div class="space-y-1.5">
-					<label for="mark-code" class="text-xs font-medium text-foreground">Course code</label>
-					<Input id="mark-code" bind:value={markCourseCode} placeholder="CS101" />
+					<CoursePicker
+						id="mark-course"
+						bind:value={markCourseCode}
+						courses={courseOptions}
+						label="Course code"
+						placeholder="CS101"
+					/>
 				</div>
 				<div class="space-y-1.5">
 					<label for="mark-key" class="text-xs font-medium text-foreground">Answer key</label>

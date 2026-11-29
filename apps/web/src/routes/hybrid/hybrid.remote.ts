@@ -1,7 +1,7 @@
 import { command, getRequestEvent, query } from '$app/server';
 import { db } from '@lerno/db';
 import { posts, userCourses } from '@lerno/db/schema';
-import { and, desc, eq, sql } from '@lerno/db/drizzle';
+import { and, asc, desc, eq, sql } from '@lerno/db/drizzle';
 import * as v from 'valibot';
 
 const RevisionCardSchema = v.object({
@@ -27,6 +27,21 @@ async function findCourseId(userId: string, courseCode: string): Promise<string 
     .limit(1);
   return course?.id ?? null;
 }
+
+/** Lightweight course list for AI tool pickers; avoids the dashboard's N+1 stats. */
+export const listCourseOptions = query(v.object({}), async () => {
+  const userId = requireUserId();
+  const rows = await (db as any)
+    .select({ code: userCourses.code, title: userCourses.title })
+    .from(userCourses)
+    .where(and(eq(userCourses.userId as any, userId), eq(userCourses.active as any, true)))
+    .orderBy(asc(userCourses.code));
+
+  return rows.map((row: { code: string; title: string }) => ({
+    code: row.code,
+    title: row.title,
+  }));
+});
 
 const RevisionPackSchema = v.object({
   id: v.string(),
