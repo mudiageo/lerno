@@ -25,5 +25,5 @@
 - App Check site key and debug token safelisting.
 - Exact Devpost submission form fields and word limits (requires logged-in session).
 - Verify `lerno.mudiageo.tech` is reachable and shows the current build.
-- Root `LICENSE` file and `license` field (Apache-2.0 preferred).
-- README section disclosing pre-existing code and summarising contest-period work.
+- ~~Root `LICENSE` file and `license` field (Apache-2.0 preferred).~~ Done: Apache-2.0 at the repo root and in all package manifests.
+- ~~README section disclosing pre-existing code and summarising contest-period work.~~ Done in `README.md`.
