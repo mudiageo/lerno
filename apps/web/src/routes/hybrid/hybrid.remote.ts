@@ -1,7 +1,7 @@
 import { command, getRequestEvent, query } from '$app/server';
 import { db } from '@lerno/db';
 import { posts, userCourses } from '@lerno/db/schema';
-import { and, asc, desc, eq, sql } from '@lerno/db/drizzle';
+import { and, asc, desc, eq, or, sql } from '@lerno/db/drizzle';
 import * as v from 'valibot';
 
 const RevisionCardSchema = v.object({
@@ -48,18 +48,26 @@ const RevisionPackSchema = v.object({
   courseCode: v.string(),
   topic: v.string(),
   cards: v.array(RevisionCardSchema),
+  source: v.optional(v.string()),
+});
+
+const SyncRevisionPacksSchema = v.object({
+  visibility: v.picklist(['private', 'shared']),
+  packs: v.array(RevisionPackSchema),
 });
 
 /**
- * Queued offline packs sync into the existing study deck only after reconnect.
- * The client removes them from the local queue on success.
+ * Queued packs are reviewed and saved explicitly. Private is the default:
+ * cards stay attached to the account but hidden from shared study surfaces until
+ * the user deliberately chooses to share them.
  */
-export const syncRevisionPacks = command(v.array(RevisionPackSchema), async (packs) => {
+export const syncRevisionPacks = command(SyncRevisionPacksSchema, async ({ visibility, packs }) => {
   const userId = requireUserId();
 
   let synced = 0;
   for (const pack of packs) {
     const courseId = await findCourseId(userId, pack.courseCode);
+    const source = pack.source || 'unknown';
 
     for (const card of pack.cards) {
       if (!card.front.trim() || !card.back.trim()) continue;
@@ -68,13 +76,18 @@ export const syncRevisionPacks = command(v.array(RevisionPackSchema), async (pac
         courseId,
         postType: 'flashcard',
         content: {
+          kind: 'revision-pack',
+          body: `${pack.courseCode.trim().toUpperCase()} · ${pack.topic.trim() || 'Revision pack'}`,
+          cards: pack.cards.slice(0, 20),
           front: card.front.trim().slice(0, 500),
           back: card.back.trim().slice(0, 1_000),
           hint: card.hint?.trim().slice(0, 200) || undefined,
+          source,
+          visibility,
         },
         topicTags: [pack.topic.trim().slice(0, 60)],
         aiGenerated: true,
-        isVisible: true,
+        isVisible: visibility === 'shared',
       });
       synced += 1;
     }
@@ -171,6 +184,8 @@ export const saveTutorExchange = command(TutorExchangeSchema, async (input) => {
       instant: input.instant,
       instantSource: input.instantSource,
       enhancedSource: input.enhancedSource,
+      source: input.enhancedSource,
+      visibility: 'private',
     },
     topicTags: [input.topic.trim().slice(0, 60) || 'Tutoring'],
     aiGenerated: true,
@@ -197,6 +212,7 @@ export const saveMarkingResult = command(MarkingResultSchema, async (input) => {
       ...(input.score !== undefined ? { score: input.score } : {}),
       source: input.source,
       escalatedToCloud: input.escalatedToCloud,
+      visibility: 'private',
     },
     topicTags: ['Snap-and-Mark'],
     aiGenerated: true,
@@ -206,16 +222,35 @@ export const saveMarkingResult = command(MarkingResultSchema, async (input) => {
   return { saved: true };
 });
 
+const HistoryKindSchema = v.picklist(['all', 'tutor-exchange', 'snap-and-mark', 'revision-pack']);
+
 /**
- * Private tutor/mark results are stored as hidden text posts. This read path is
- * author-scoped so the app can show a useful history without exposing them to
- * the global feed.
+ * Saved AI results are author-scoped here. Tutor/mark posts stay hidden from
+ * the feed; revision packs are included in either visibility so the history can
+ * show what was kept private and what was deliberately shared.
  */
 export const getPrivateStudyHistory = query(
-  v.object({ limit: v.optional(v.number()) }),
-  async ({ limit }) => {
+  v.object({
+    limit: v.optional(v.number()),
+    kind: v.optional(HistoryKindSchema),
+    courseCode: v.optional(v.string()),
+  }),
+  async ({ limit, kind = 'all', courseCode }) => {
     const userId = requireUserId();
     const take = Math.min(Math.max(Math.trunc(limit ?? 30), 1), 50);
+    const code = courseCode?.trim().toUpperCase() ?? '';
+
+    const conditions = [
+      eq(posts.authorId as any, userId),
+      sql`${posts.content}->>'kind' in ('tutor-exchange', 'snap-and-mark', 'revision-pack')`,
+      or(eq(posts.isVisible as any, false), sql`${posts.content}->>'kind' = 'revision-pack'`),
+    ];
+    if (kind !== 'all') {
+      conditions.push(sql`${posts.content}->>'kind' = ${kind}`);
+    }
+    if (code) {
+      conditions.push(eq(userCourses.code as any, code));
+    }
 
     const rows = await (db as any)
       .select({
@@ -227,26 +262,39 @@ export const getPrivateStudyHistory = query(
       })
       .from(posts)
       .leftJoin(userCourses, eq(posts.courseId as any, userCourses.id as any))
-      .where(
-        and(
-          eq(posts.authorId as any, userId),
-          eq(posts.isVisible as any, false),
-          sql`${posts.content}->>'kind' in ('tutor-exchange', 'snap-and-mark')`
-        )
-      )
+      .where(and(...conditions))
       .orderBy(desc(posts.createdAt))
       .limit(take);
 
-    return rows.map((row: any) => ({
-      id: row.id,
-      kind: row.content?.kind === 'snap-and-mark' ? 'snap-and-mark' : 'tutor-exchange',
-      question: String(row.content?.question ?? ''),
-      body: String(row.content?.body ?? ''),
-      source: typeof row.content?.source === 'string' ? row.content.source : '',
-      escalatedToCloud: row.content?.escalatedToCloud === true,
-      courseCode: row.courseCode ?? '',
-      topic: Array.isArray(row.topicTags) ? String(row.topicTags[0] ?? '') : '',
-      createdAt: row.createdAt?.toISOString?.() ?? new Date().toISOString(),
-    }));
+    return rows.map((row: any) => {
+      const content = row.content ?? {};
+      const storedKind = content.kind;
+      const resolvedKind =
+        storedKind === 'snap-and-mark' || storedKind === 'revision-pack'
+          ? storedKind
+          : 'tutor-exchange';
+      const source =
+        typeof content.source === 'string'
+          ? content.source
+          : typeof content.enhancedSource === 'string'
+            ? content.enhancedSource
+            : typeof content.instantSource === 'string'
+              ? content.instantSource
+              : '';
+
+      return {
+        id: row.id,
+        kind: resolvedKind,
+        question: String(content.question ?? ''),
+        body: String(content.body ?? ''),
+        source,
+        visibility: typeof content.visibility === 'string' ? content.visibility : 'private',
+        cardCount: Array.isArray(content.cards) ? content.cards.length : undefined,
+        escalatedToCloud: content.escalatedToCloud === true,
+        courseCode: row.courseCode ?? '',
+        topic: Array.isArray(row.topicTags) ? String(row.topicTags[0] ?? '') : '',
+        createdAt: row.createdAt?.toISOString?.() ?? new Date().toISOString(),
+      };
+    });
   }
 );

@@ -9,7 +9,7 @@ Working packet for entering the existing Lerno app in the Firebase Hybrid AI Hac
 - Feature spec and build order: **done** (`docs/IMPLEMENTATION-PLAN.md`)
 - Firebase AI Logic runtime and all judged features: **implemented** (`apps/web/src/lib/ai/*`, `/hybrid`)
 - Existing-app disclosure and description draft: **done** (`submission/`)
-- OSS licence: **done** (root `LICENSE`, root `license: MIT`)
+- OSS licence: **done** (root `LICENSE`, root `license: Apache-2.0`)
 - Final validation and deployment verification: **in progress**
 - Devpost form: **not started** (needs logged-in field limits)
 - YouTube demo: **not recorded** (script in `submission/DEMO-SCRIPT.md`)

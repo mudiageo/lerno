@@ -6,7 +6,7 @@
   "bugs": {
     "url": "https://github.com/author/library/issues"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "author": "Author Name <author.name@mail.com>",
   "repository": {
     "type": "git",
@@ -23,10 +23,6 @@
   "publishConfig": {
     "access": "public"
   },
-  "dependencies": {
-    "resend": "^3.2.0",
-    "nodemailer": "^6.9.13"
-  },
   "scripts": {
     "build": "vp pack",
     "dev": "vp pack --watch",
@@ -34,9 +30,13 @@
     "check": "vp check",
     "prepublishOnly": "vp run build"
   },
+  "dependencies": {
+    "nodemailer": "^6.9.13",
+    "resend": "^3.2.0"
+  },
   "devDependencies": {
-    "@types/nodemailer": "^6.4.14",
     "@types/node": "^25.5.0",
+    "@types/nodemailer": "^6.4.14",
     "@typescript/native-preview": "7.0.0-dev.20260316.1",
     "bumpp": "^11.0.1",
     "typescript": "^5.9.3",

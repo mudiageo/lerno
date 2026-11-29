@@ -1,9 +1,9 @@
 /**
  * Tiny local-first cache for Lerno's hybrid AI features.
  *
- * Only study notes, generated cards, confirmed courses and aggregate counters
- * are stored. No secrets, tokens or personal identifiers are written to
- * IndexedDB or localStorage.
+ * Only study notes, generated cards, confirmed courses, draft inputs and
+ * aggregate counters are stored. No secrets, tokens or credentials are written
+ * to IndexedDB or localStorage.
  */
 
 import { browser } from '$app/env';
@@ -11,6 +11,7 @@ import { browser } from '$app/env';
 const DB_NAME = 'lerno-hybrid-ai';
 const DB_VERSION = 2;
 const COUNTER_KEY = 'lerno-hybrid-data-saved-v1';
+const DRAFT_KEY = 'lerno-hybrid-drafts-v1';
 
 export interface CachedNote {
   id: string;
@@ -59,6 +60,28 @@ const EMPTY_STATS: DataSavedStats = {
   onDeviceAnswers: 0,
   cloudAnswers: 0,
   bytesAvoided: 0,
+};
+
+/** In-progress inputs are restored after navigation or a reload. */
+export type HybridDraftKey = 'revision' | 'private' | 'instant' | 'mark';
+
+export interface HybridDraftValues {
+  revision: { courseCode: string; topic: string; notes: string };
+  private: { text: string };
+  instant: { question: string; courseCode: string; topic: string };
+  mark: { courseCode: string; answerKey: string; fileName: string };
+}
+
+export interface HybridDrafts extends HybridDraftValues {
+  savedAt: Partial<Record<HybridDraftKey, string>>;
+}
+
+export const EMPTY_HYBRID_DRAFTS: HybridDrafts = {
+  revision: { courseCode: '', topic: '', notes: '' },
+  private: { text: '' },
+  instant: { question: '', courseCode: '', topic: '' },
+  mark: { courseCode: '', answerKey: '', fileName: '' },
+  savedAt: {},
 };
 
 function openDb(): Promise<IDBDatabase> {
@@ -252,4 +275,75 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function emptyDrafts(): HybridDrafts {
+  return JSON.parse(JSON.stringify(EMPTY_HYBRID_DRAFTS)) as HybridDrafts;
+}
+
+function readText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/**
+ * Restores only plain text inputs. Uploaded images are deliberately excluded so
+ * a photo never lingers in browser storage after the tab is closed.
+ */
+export function loadHybridDrafts(): HybridDrafts {
+  const drafts = emptyDrafts();
+  if (!browser) return drafts;
+
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return drafts;
+    const parsed = JSON.parse(raw) as Partial<HybridDrafts>;
+
+    drafts.revision = {
+      courseCode: readText(parsed.revision?.courseCode),
+      topic: readText(parsed.revision?.topic),
+      notes: readText(parsed.revision?.notes),
+    };
+    drafts.private = { text: readText(parsed.private?.text) };
+    drafts.instant = {
+      question: readText(parsed.instant?.question),
+      courseCode: readText(parsed.instant?.courseCode),
+      topic: readText(parsed.instant?.topic),
+    };
+    drafts.mark = {
+      courseCode: readText(parsed.mark?.courseCode),
+      answerKey: readText(parsed.mark?.answerKey),
+      fileName: readText(parsed.mark?.fileName),
+    };
+    drafts.savedAt = {
+      ...(readText(parsed.savedAt?.revision)
+        ? { revision: readText(parsed.savedAt?.revision) }
+        : {}),
+      ...(readText(parsed.savedAt?.private) ? { private: readText(parsed.savedAt?.private) } : {}),
+      ...(readText(parsed.savedAt?.instant) ? { instant: readText(parsed.savedAt?.instant) } : {}),
+      ...(readText(parsed.savedAt?.mark) ? { mark: readText(parsed.savedAt?.mark) } : {}),
+    };
+  } catch {
+    return emptyDrafts();
+  }
+
+  return drafts;
+}
+
+export function saveHybridDraft<K extends HybridDraftKey>(
+  key: K,
+  value: HybridDraftValues[K]
+): void {
+  if (!browser) return;
+  const drafts = loadHybridDrafts();
+  (drafts as unknown as Record<string, unknown>)[key] = value;
+  drafts.savedAt[key] = new Date().toISOString();
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
+}
+
+export function clearHybridDraft(key: HybridDraftKey): void {
+  if (!browser) return;
+  const drafts = loadHybridDrafts();
+  (drafts as unknown as Record<string, unknown>)[key] = emptyDrafts()[key];
+  delete drafts.savedAt[key];
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
 }

@@ -12,6 +12,6 @@ This prior work is not presented as new for the hackathon.
 - All judged runtime generation moved into `apps/web/src/lib/ai/*`, reusing the pre-existing prompt builders through `@lerno/ai/prompts`.
 - IndexedDB note cache, Offline Revision Pack with reconnect sync, Private Pass redaction, Instant + Enhanced answers, PDF/Drive Curriculum Bootstrap with editable confirmation, Snap-and-Mark with cloud escalation, and an aggregate data-saved counter.
 - New public `/hybrid` demo surface, plus entry points in onboarding, Study, Settings and the sidebar.
-- MIT licence, deployment migration fix, and contest documentation.
+- Apache-2.0 licence, deployment migration fix, and contest documentation.
 
 The older provider SDK packages remain in the repository for disclosed historical context. They are not called by the submitted app's inference path.
