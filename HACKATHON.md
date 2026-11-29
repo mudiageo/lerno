@@ -20,7 +20,7 @@ The detailed handoff packet lives in [`docs/buildhybridai2026/`](docs/buildhybri
 
 - Official rules and program brief: captured.
 - Entrant facts and product decisions: captured.
-- Firebase AI Logic runtime, App Check wiring, capability readout and all judged features: implemented in `apps/web/src/lib/ai/*` and surfaced at `/hybrid`.
+- Firebase AI Logic runtime, App Check wiring, capability readout and all judged features: implemented in `apps/web/src/lib/ai/*`, surfaced publicly at `/hybrid` and integrated into the signed-in `/ai-tools` hub with saved drafts, shared course context, reviewed private-by-default saves and filtered history.
 - Existing-app disclosure, description draft and demo script: see `docs/buildhybridai2026/submission/`.
 - Apache-2.0 licence added at repo root.
 - Hybrid features work anonymously via local state and join the signed-in user's account only after an explicit, reviewed save (private by default).

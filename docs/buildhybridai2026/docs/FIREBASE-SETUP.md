@@ -26,7 +26,9 @@ FIREBASE_APPCHECK_SITE_KEY
 FIREBASE_APPCHECK_PROVIDER
 ```
 
-For Vercel, add them as Environment Variables for Production/Preview. For local development, copy `.env.example` to `apps/web/.env.local` (never commit it) and set `FIREBASE_APPCHECK_DEBUG=true` only there. Vite resolves env files from the web app root, so the file must live in `apps/web/`, not the repository root. The local file already has all six values filled, including the public Fraud Defense key and `recaptcha-enterprise` provider. Vercel still needs the same values.
+For Vercel, add them as Environment Variables for Production/Preview. For local development, copy `.env.example` to `apps/web/.env.local` (never commit it) and set `FIREBASE_APPCHECK_DEBUG=true` only there. Vite resolves env files from the web app root, so the file must live in `apps/web/`, not the repository root.
+
+**Verified in the deployed build:** all six public values are present in the HTML env injection, `FIREBASE_APPCHECK_PROVIDER` is `recaptcha-enterprise`, and `FIREBASE_APPCHECK_DEBUG` is empty. Cloud curriculum extraction was also verified live with `source: 'in_cloud'`. Keep `FIREBASE_APPCHECK_DEBUG` empty/absent in every deployment environment.
 
 `FIREBASE_APPCHECK_SITE_KEY` is the **public site key**, never the secret key. `FIREBASE_APPCHECK_PROVIDER` is `recaptcha-v3` by default, or `recaptcha-enterprise` if you created the key in Google Cloud Fraud Defense (formerly reCAPTCHA Enterprise). `FIREBASE_APPCHECK_DEBUG` must be `false` or absent in production.
 
@@ -76,7 +78,7 @@ curl -I -L https://lerno.mudiageo.tech
 curl -I -L https://lerno.mudiageo.tech/hybrid
 ```
 
-The URL must stay public, free and unrestricted through 16 Dec 2026. Add the six Firebase env vars in Vercel (Production and Preview) and redeploy; `/hybrid` currently shows **Web config missing** because they are not set in the deployment yet.
+The URL must stay public, free and unrestricted through 16 Dec 2026. The six Firebase env vars are already set in Vercel; after a push, confirm the redeployed bundle still contains them and that `FIREBASE_APPCHECK_DEBUG` stays empty. If the capability chip reads **Web config missing** for more than a moment after load, recheck the Vercel env vars and redeploy.
 
 ## 6. Runtime verification checklist
 
