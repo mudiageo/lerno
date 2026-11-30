@@ -1,216 +1,616 @@
 <script lang="ts">
-	import { useSession } from '#lib/auth.svelte.js';
+	import logo from '#lib/assets/lerno-logo.svg';
 
-	const session = useSession();
-
-	const features = [
-		{
-			title: 'AI-Powered Tutoring',
-			description:
-				'Personalized quizzes and summaries generated from your course material in seconds.',
-			icon: '🤖'
-		},
-		{
-			title: 'Social Learning',
-			description: 'Join dedicated course communities to share notes and solve problems together.',
-			icon: '👥'
-		},
-		{
-			title: 'Gamified Progress',
-			description:
-				'Keep your streak alive and climb the leaderboard while mastering your subjects.',
-			icon: '🏆'
-		}
-	];
+	const fontStylesheet =
+		'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&display=swap';
 </script>
 
 <svelte:head>
-	<title>Lerno | Personalized AI Education</title>
+	<title>Lerno — study keeps going when the signal doesn't</title>
+	<meta
+		name="description"
+		content="Turn notes, PDFs and past questions into flashcards, quizzes and exam feedback. Lerno shows where every answer ran."
+	/>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+	<link rel="stylesheet" href={fontStylesheet} />
 </svelte:head>
 
-<div class="min-h-screen overflow-hidden bg-zinc-950 text-white selection:bg-indigo-500/30">
-	<!-- Animated Mesh Gradient Background -->
-	<div class="pointer-events-none fixed inset-0 -z-10">
-		<div
-			class="absolute top-[-10%] left-[-10%] h-[40%] w-[40%] animate-pulse rounded-full bg-indigo-600/20 blur-[120px]"
-		></div>
-		<div
-			class="absolute right-[-10%] bottom-[-10%] h-[40%] w-[40%] animate-pulse rounded-full bg-emerald-600/10 blur-[120px] [animation-delay:2s]"
-		></div>
-		<div
-			class="absolute top-[20%] right-[10%] h-[30%] w-[30%] animate-pulse rounded-full bg-blue-600/10 blur-[100px] [animation-delay:4s]"
-		></div>
-	</div>
-
-	<!-- Navbar -->
-	<nav class="sticky top-0 z-50 w-full border-b border-white/5 bg-zinc-950/50 backdrop-blur-xl">
-		<div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-			<div class="flex items-center gap-2">
-				<div
-					class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500 text-lg font-bold"
-				>
-					L
-				</div>
-				<span class="text-xl font-bold tracking-tight">Lerno</span>
-			</div>
-
-			<div class="flex items-center gap-4">
-				<a href="/hybrid" class="text-sm font-medium transition-colors hover:text-indigo-400"
-					>Hybrid AI</a
-				>
-				{#if session?.data?.user}
-					<a href="/feed" class="text-sm font-medium transition-colors hover:text-indigo-400"
-						>Go to App</a
-					>
-				{:else}
-					<a href="/sign-in" class="text-sm font-medium transition-colors hover:text-indigo-400"
-						>Login</a
-					>
-					<a
-						href="/sign-up"
-						class="rounded-full bg-white px-4 py-2 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
-					>
-						Get Started
-					</a>
-				{/if}
-			</div>
+<div class="site">
+	<header class="nav">
+		<div class="nav-inner">
+			<a class="brand" href="/" aria-label="Lerno home">
+				<img src={logo} alt="" width="32" height="32" />
+				<span>Lerno</span>
+			</a>
+			<nav class="nav-links" aria-label="Main navigation">
+				<a href="/hybrid">Hybrid AI</a>
+				<a href="#how">About</a>
+				<a class="nav-cta" href="/hybrid">Try the lab</a>
+			</nav>
 		</div>
-	</nav>
+	</header>
 
-	<!-- Hero Section -->
-	<main class="relative px-6 pt-20 pb-16">
-		<div class="mx-auto max-w-7xl text-center">
-			<div
-				class="mb-8 inline-flex animate-in items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-zinc-400 duration-1000 fade-in slide-in-from-bottom-4"
-			>
-				<span class="h-2 w-2 animate-pulse rounded-full bg-emerald-500"></span>
-				Now in Beta for University Students
+	<main>
+		<section class="hero" aria-labelledby="hero-title">
+			<div class="hero-copy">
+				<h1 id="hero-title">Study keeps going when the signal doesn't.</h1>
+				<p class="subhead">
+					Lerno turns lecture notes, PDFs and past questions into flashcards, quizzes and exam
+					feedback. Work that can stay private runs on your device; harder questions go to Firebase
+					AI Logic in the cloud. Every answer tells you where it ran.
+				</p>
+				<div class="hero-actions">
+					<a class="btn-primary" href="/hybrid">Try the hybrid lab</a>
+					<a class="btn-outline" href="/sign-up">Create an account</a>
+				</div>
 			</div>
 
-			<h1
-				class="mb-6 animate-in bg-gradient-to-b from-white to-zinc-500 bg-clip-text text-5xl font-black tracking-tight text-transparent duration-1000 fade-in slide-in-from-bottom-8 md:text-7xl lg:text-8xl"
-			>
-				Education, but <br class="hidden md:block" />
-				<span class="text-indigo-500">Intelligent.</span>
-			</h1>
-
-			<p
-				class="mx-auto mb-10 max-w-2xl animate-in text-lg text-zinc-400 delay-200 duration-1000 slide-in-from-bottom-10 fade-in md:text-xl"
-			>
-				Lerno uses advanced AI to transform your lecture notes, PDFs, and reading materials into a
-				personalized, gamified study experience.
-			</p>
-
-			<div
-				class="flex animate-in flex-col items-center justify-center gap-4 delay-300 duration-1000 fade-in slide-in-from-bottom-12 sm:flex-row"
-			>
-				<a
-					href="/sign-up"
-					class="w-full rounded-2xl bg-indigo-600 px-8 py-4 text-lg font-bold text-white shadow-[0_0_20px_rgba(79,70,229,0.3)] transition-all hover:scale-105 hover:bg-indigo-500 active:scale-95 sm:w-auto"
-				>
-					Start Learning Free
-				</a>
-				<a
-					href="/hybrid"
-					class="w-full rounded-2xl border border-white/10 bg-white/5 px-8 py-4 text-lg font-bold text-white backdrop-blur-sm transition-all hover:bg-white/10 sm:w-auto"
-				>
-					Try Hybrid AI
-				</a>
-			</div>
-
-			<!-- Hero Visual (Course Card Mockup) -->
-			<div
-				class="group relative mx-auto mt-20 max-w-5xl animate-in delay-500 duration-1000 zoom-in-95 fade-in"
-			>
-				<div
-					class="absolute -inset-1 rounded-3xl bg-gradient-to-r from-indigo-500 to-emerald-500 opacity-20 blur transition duration-1000 group-hover:opacity-30"
-				></div>
-				<div
-					class="relative flex aspect-video items-center justify-center overflow-hidden rounded-3xl border border-white/10 bg-zinc-900 p-4 shadow-2xl"
-				>
-					<!-- Simulated App Interface -->
-					<div
-						class="flex h-full w-full flex-col rounded-2xl border border-white/5 bg-zinc-950/50 p-6"
-					>
-						<div class="mb-8 flex items-center gap-4">
-							<div
-								class="flex h-12 w-12 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/20 text-xl"
-							>
-								🧪
-							</div>
-							<div class="text-left">
-								<div class="mb-2 h-4 w-32 rounded-full bg-white/10"></div>
-								<div class="h-3 w-20 rounded-full bg-white/5"></div>
-							</div>
-						</div>
-						<div class="space-y-4">
-							<div class="h-32 w-full animate-pulse rounded-xl bg-white/5"></div>
-							<div class="grid grid-cols-2 gap-4">
-								<div class="h-20 rounded-xl border border-indigo-500/10 bg-indigo-500/5"></div>
-								<div class="h-20 rounded-xl border border-emerald-500/10 bg-emerald-500/5"></div>
-							</div>
-						</div>
+			<div class="hero-visual" aria-hidden="true">
+				<div class="card">
+					<div class="question">
+						<span class="highlighter"></span>
+						<span class="question-text">What changes when the signal drops?</span>
 					</div>
+					<div class="chips">
+						<span class="chip chip-device">ON_DEVICE</span>
+						<span class="connector"></span>
+						<span class="chip chip-cloud">IN_CLOUD</span>
+					</div>
+					<p class="answer">The work you can keep private keeps working.</p>
 				</div>
 			</div>
-		</div>
+		</section>
+
+		<section class="steps" aria-label="How it works">
+			<ol>
+				<li>Paste your notes</li>
+				<li>Choose a mode</li>
+				<li>Review and save</li>
+			</ol>
+		</section>
+
+		<section class="spread" id="how" aria-labelledby="spread-title">
+			<h2 id="spread-title">Where your work runs</h2>
+			<div class="spread-grid">
+				<div class="side device">
+					<h3>On your device</h3>
+					<ul class="device-list">
+						<li><strong>Offline Revision Pack</strong><span>Flashcards and quizzes without a signal.</span></li>
+						<li><strong>Private Pass redaction</strong><span>Names and numbers removed before anything leaves.</span></li>
+						<li><strong>Kept-on-device count</strong><span>A local tally of what never synced.</span></li>
+					</ul>
+				</div>
+				<div class="gutter" aria-hidden="true"></div>
+				<div class="side cloud">
+					<h3>In the cloud</h3>
+					<dl class="cloud-list">
+						<dt>Instant + Enhanced tutoring</dt>
+						<dd>Quick answers, or a deeper pass through Firebase AI Logic.</dd>
+						<dt>Curriculum Bootstrap</dt>
+						<dd>Turn a syllabus into a study plan you can edit.</dd>
+						<dt>Snap-and-Mark</dt>
+						<dd>Photo of a question, feedback back on your page.</dd>
+					</dl>
+				</div>
+			</div>
+		</section>
+
+		<section class="final-cta" aria-labelledby="cta-title">
+			<div>
+				<h2 id="cta-title">No account needed to try it.</h2>
+				<p>Public demo account and testing notes are in the Devpost form.</p>
+			</div>
+			<a class="btn-dark" href="/hybrid">Open /hybrid</a>
+		</section>
 	</main>
 
-	<!-- Features Section -->
-	<section class="border-t border-white/5 px-6 py-24">
-		<div class="mx-auto max-w-7xl">
-			<div class="grid grid-cols-1 gap-8 md:grid-cols-3">
-				{#each features as feature}
-					<div
-						class="group rounded-3xl border border-white/5 bg-white/[0.02] p-8 transition-colors hover:border-white/10"
-					>
-						<div
-							class="mb-6 text-4xl grayscale transition-all duration-500 group-hover:grayscale-0"
-						>
-							{feature.icon}
-						</div>
-						<h3 class="mb-3 text-xl font-bold">{feature.title}</h3>
-						<p class="text-sm leading-relaxed text-zinc-400">
-							{feature.description}
-						</p>
-					</div>
-				{/each}
-			</div>
-		</div>
-	</section>
-
-	<!-- Footer -->
-	<footer class="border-t border-white/5 px-6 py-12 text-center text-sm text-zinc-500">
-		<p>&copy; 2026 Lerno AI. All rights reserved.</p>
+	<footer>
+		<p>&copy; 2026 Lerno&nbsp; · &nbsp;Apache-2.0</p>
+		<nav aria-label="Footer navigation">
+			<a href="/hybrid">Hybrid AI</a>
+			<a href="/home">Old landing page</a>
+			<a href="https://github.com/mudiageo/lerno">GitHub</a>
+		</nav>
 	</footer>
 </div>
 
 <style>
-	/* Custom animations for tailwind (since we don't have anime.js or similar yet) */
-	:global(.animate-in) {
-		animation-fill-mode: both;
+	.site {
+		--paper: #f6f6f1;
+		--ink: #17233a;
+		--highlighter: #ffd447;
+		--teal: #0f8f7e;
+		--cloud: #3a63c8;
+		--rule: #d9dcd4;
+		--teal-deep: #0b6d61;
+
+		min-height: 100vh;
+		background: var(--paper);
+		color: var(--ink);
+		font-family: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+		font-weight: 400;
+		-webkit-font-smoothing: antialiased;
 	}
 
-	@keyframes float {
-		0%,
-		100% {
-			transform: translateY(0);
+	.site a {
+		color: inherit;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 3px;
+	}
+
+	.site a:focus-visible {
+		outline: 3px solid var(--cloud);
+		outline-offset: 4px;
+		border-radius: 2px;
+	}
+
+	.nav {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		border-bottom: 1px solid var(--rule);
+		background: color-mix(in srgb, var(--paper) 94%, transparent);
+		backdrop-filter: blur(6px);
+	}
+
+	.nav-inner,
+	.hero,
+	.steps,
+	.spread,
+	.final-cta,
+	footer {
+		width: min(100% - 48px, 1120px);
+		margin-inline: auto;
+	}
+
+	.nav-inner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		min-height: 72px;
+	}
+
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		font-size: 1.25rem;
+		font-weight: 800;
+		letter-spacing: -0.02em;
+		text-decoration: none;
+	}
+
+	.brand img {
+		display: block;
+		width: 32px;
+		height: 32px;
+	}
+
+	.nav-links {
+		display: flex;
+		align-items: center;
+		gap: 22px;
+		font-size: 0.9rem;
+		font-weight: 500;
+	}
+
+	.nav-links a {
+		text-decoration: none;
+	}
+
+	.nav-links a:hover {
+		text-decoration: underline;
+	}
+
+	.nav-cta,
+	.btn-primary,
+	.btn-outline,
+	.btn-dark {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 44px;
+		padding: 0 18px;
+		border: 1px solid var(--ink);
+		font-size: 0.95rem;
+		font-weight: 700;
+		text-decoration: none;
+		transition: transform 120ms ease, background-color 120ms ease;
+	}
+
+	.nav-cta:hover,
+	.btn-primary:hover,
+	.btn-outline:hover,
+	.btn-dark:hover {
+		transform: translateY(-1px);
+	}
+
+	.nav-cta,
+	.btn-primary {
+		background: var(--highlighter);
+		color: var(--ink);
+	}
+
+	.btn-outline {
+		border-color: var(--ink);
+		background: transparent;
+		color: var(--ink);
+	}
+
+	.btn-outline:hover {
+		background: var(--paper);
+	}
+
+	.btn-dark {
+		border-color: var(--ink);
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.hero {
+		display: grid;
+		grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+		align-items: center;
+		gap: clamp(40px, 6vw, 88px);
+		padding-block: clamp(56px, 9vw, 116px);
+	}
+
+	.hero h1 {
+		margin: 0 0 24px;
+		font-size: clamp(2.5rem, 5.6vw, 4.6rem);
+		font-weight: 800;
+		line-height: 1.02;
+		letter-spacing: -0.045em;
+		text-wrap: balance;
+	}
+
+	.subhead {
+		max-width: 56ch;
+		margin: 0;
+		font-size: clamp(1rem, 1.35vw, 1.15rem);
+		line-height: 1.65;
+	}
+
+	.hero-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		margin-top: 32px;
+	}
+
+	.hero-visual {
+		display: flex;
+		justify-content: center;
+	}
+
+	.card {
+		width: min(100%, 400px);
+		padding: 28px 26px 30px;
+		border: 1px solid var(--ink);
+		background: var(--paper);
+		box-shadow: 9px 9px 0 var(--rule);
+		transform: rotate(-2.5deg);
+	}
+
+	.question {
+		position: relative;
+		display: block;
+		font-size: 1.15rem;
+		font-weight: 700;
+		line-height: 1.45;
+	}
+
+	.highlighter {
+		position: absolute;
+		top: 50%;
+		right: -4px;
+		left: -4px;
+		height: 1.05em;
+		background: var(--highlighter);
+		transform: translateY(-50%) scaleX(0);
+		transform-origin: left center;
+		animation: highlighter-sweep 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 1 both;
+	}
+
+	.question-text {
+		position: relative;
+	}
+
+	.chips {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-top: 30px;
+	}
+
+	.chip {
+		flex: none;
+		padding: 5px 8px;
+		border-radius: 3px;
+		color: #fff;
+		font-size: 0.7rem;
+		font-weight: 800;
+		letter-spacing: 0.02em;
+	}
+
+	.chip-device {
+		background: var(--teal-deep);
+	}
+
+	.chip-cloud {
+		background: var(--cloud);
+	}
+
+	.connector {
+		flex: 1;
+		height: 1px;
+		background: var(--ink);
+	}
+
+	.answer {
+		margin: 22px 0 0;
+		padding-top: 14px;
+		border-top: 1px solid var(--rule);
+		font-size: 0.95rem;
+		line-height: 1.5;
+	}
+
+	@keyframes highlighter-sweep {
+		from {
+			transform: translateY(-50%) scaleX(0);
 		}
-		50% {
-			transform: translateY(-10px);
+		to {
+			transform: translateY(-50%) scaleX(1);
 		}
 	}
 
-	/* Mesh gradient animation */
-	@keyframes pulse {
-		0%,
-		100% {
-			opacity: 0.1;
-			transform: scale(1);
+	.steps {
+		border-top: 1px solid var(--ink);
+		border-bottom: 1px solid var(--ink);
+	}
+
+	.steps ol {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.steps li {
+		padding: 22px 24px;
+		font-size: 1rem;
+		font-weight: 500;
+	}
+
+	.steps li:not(:first-child) {
+		border-left: 1px solid var(--rule);
+	}
+
+	.spread {
+		padding-block: clamp(64px, 8vw, 104px);
+		background-image: repeating-linear-gradient(
+			to bottom,
+			transparent 0,
+			transparent 31px,
+			var(--rule) 31px,
+			var(--rule) 32px
+		);
+	}
+
+	.spread h2 {
+		margin: 0 0 32px;
+		font-size: clamp(1.7rem, 3vw, 2.4rem);
+		font-weight: 800;
+		letter-spacing: -0.03em;
+	}
+
+	.spread-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+	}
+
+	.gutter {
+		background: var(--ink);
+		opacity: 0.55;
+	}
+
+	.side {
+		padding: 8px clamp(20px, 3vw, 40px);
+	}
+
+	.side h3 {
+		margin: 0 0 24px;
+		padding-top: 14px;
+		border-top: 2px solid var(--teal);
+		font-size: 1.1rem;
+		font-weight: 700;
+	}
+
+	.cloud h3 {
+		border-top-color: var(--cloud);
+	}
+
+	.device-list,
+	.cloud-list {
+		margin: 0;
+		font-size: 0.95rem;
+		line-height: 2rem;
+	}
+
+	.device-list {
+		padding: 0;
+		list-style: none;
+	}
+
+	.device-list li {
+		padding: 10px 0 14px;
+		border-bottom: 1px solid var(--rule);
+	}
+
+	.device-list strong,
+	.cloud-list dt {
+		display: block;
+		font-weight: 700;
+	}
+
+	.device-list span,
+	.cloud-list dd {
+		display: block;
+		color: #35425c;
+	}
+
+	.cloud-list dd {
+		margin: 0 0 14px;
+		padding-left: 14px;
+		border-left: 2px solid var(--cloud);
+	}
+
+	.final-cta {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 28px;
+		margin-block: 24px 72px;
+		padding: 34px clamp(24px, 4vw, 44px);
+		border-block: 1px solid var(--ink);
+		background: var(--highlighter);
+	}
+
+	.final-cta h2 {
+		margin: 0 0 6px;
+		font-size: clamp(1.35rem, 2.6vw, 2rem);
+		font-weight: 800;
+		letter-spacing: -0.025em;
+	}
+
+	.final-cta p {
+		margin: 0;
+		font-size: 0.9rem;
+	}
+
+	footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 28px;
+		padding-block: 28px 40px;
+		border-top: 1px solid var(--rule);
+		font-size: 0.85rem;
+	}
+
+	footer p {
+		margin: 0;
+	}
+
+	footer nav {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px 22px;
+	}
+
+	@media (max-width: 900px) {
+		.hero {
+			grid-template-columns: 1fr;
 		}
-		50% {
-			opacity: 0.3;
-			transform: scale(1.1);
+
+		.hero-visual {
+			justify-content: flex-start;
+		}
+
+		.spread-grid {
+			grid-template-columns: 1fr;
+		}
+
+		.gutter {
+			height: 1px;
+		}
+
+		.side:first-child {
+			padding-bottom: 32px;
+		}
+
+		.side:last-child {
+			padding-top: 32px;
+		}
+	}
+
+	@media (max-width: 560px) {
+		.nav-inner,
+		.hero,
+		.steps,
+		.spread,
+		.final-cta,
+		footer {
+			width: min(100% - 32px, 1120px);
+		}
+
+		.nav-inner {
+			flex-wrap: wrap;
+			gap: 8px;
+			padding-block: 12px;
+		}
+
+		.nav-links {
+			width: 100%;
+			justify-content: space-between;
+			gap: 10px;
+			font-size: 0.82rem;
+		}
+
+		.hero h1 {
+			font-size: clamp(2.25rem, 10vw, 3rem);
+		}
+
+		.hero-actions {
+			flex-direction: column;
+			align-items: stretch;
+		}
+
+		.card {
+			padding: 22px 20px 24px;
+		}
+
+		.steps ol {
+			grid-template-columns: 1fr;
+		}
+
+		.steps li {
+			padding: 14px 0;
+		}
+
+		.steps li:not(:first-child) {
+			border-left: 0;
+			border-top: 1px solid var(--rule);
+		}
+
+		.final-cta {
+			flex-direction: column;
+			align-items: flex-start;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.highlighter {
+			animation: none;
+			transform: translateY(-50%) scaleX(1);
+		}
+
+		.nav-cta,
+		.btn-primary,
+		.btn-outline,
+		.btn-dark {
+			transition: none;
+		}
+
+		.nav-cta:hover,
+		.btn-primary:hover,
+		.btn-outline:hover,
+		.btn-dark:hover {
+			transform: none;
 		}
 	}
 </style>

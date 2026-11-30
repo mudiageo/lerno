@@ -1,39 +1,77 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { signUp, signIn } from '#lib/auth.svelte.js';
+	import { authErrorFromUrlParams, friendlyAuthError } from '#lib/auth-errors.js';
 
 	let name = $state('');
 	let email = $state('');
 	let password = $state('');
-	let error = $state('');
+	let error = $state(authErrorFromUrlParams(page.url.searchParams as URLSearchParams));
 	let loading = $state(false);
+
+	$effect(() => {
+		error = authErrorFromUrlParams(page.url.searchParams as URLSearchParams);
+	});
 
 	async function handleSignUp(e: Event) {
 		e.preventDefault();
 		loading = true;
 		error = '';
 
-		await signUp.email({
-			email,
-			password,
-			name,
-			username: email.split('@')[0], // we'll let them customize in onboarding
-			fetchOptions: {
-				onSuccess: () => {
-					window.location.href = '/onboarding';
-				},
-				onError: (ctx) => {
-					error = ctx.error.message;
-					loading = false;
+		try {
+			await signUp.email({
+				email,
+				password,
+				name,
+				username: email.split('@')[0], // we'll let them customize in onboarding
+				fetchOptions: {
+					onSuccess: () => {
+						window.location.href = '/onboarding';
+					},
+					onError: (ctx) => {
+						error = friendlyAuthError(
+							ctx.error.code ?? ctx.error.message,
+							'Could not create your account. Please try again.'
+						);
+						loading = false;
+					}
 				}
-			}
-		});
+			});
+		} catch (err) {
+			error = friendlyAuthError(
+				err instanceof Error ? err.message : undefined,
+				'Could not create your account. Please try again.'
+			);
+			loading = false;
+		}
 	}
 
 	async function handleGoogle() {
-		await signIn.social({
-			provider: 'google',
-			callbackURL: '/onboarding'
-		});
+		loading = true;
+		error = '';
+
+		try {
+			await signIn.social({
+				provider: 'google',
+				callbackURL: '/onboarding',
+				errorCallbackURL: '/sign-up',
+				fetchOptions: {
+					onError: (ctx) => {
+						error = friendlyAuthError(
+							ctx.error.code ?? ctx.error.message,
+							'Could not start Google sign-up. Please try again.'
+						);
+						loading = false;
+					}
+				}
+			});
+		} catch (err) {
+			error = friendlyAuthError(
+				err instanceof Error ? err.message : undefined,
+				'Could not start Google sign-up. Please try again.'
+			);
+			loading = false;
+		}
 	}
 </script>
 
@@ -97,6 +135,7 @@
 
 	<button
 		onclick={handleGoogle}
+		disabled={loading}
 		class="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-300 px-4 py-2 font-medium transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
 	>
 		<svg class="h-5 w-5" viewBox="0 0 24 24"
@@ -114,7 +153,7 @@
 				d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
 			/></svg
 		>
-		Sign up with Google
+		{loading ? 'Redirecting to Google…' : 'Sign up with Google'}
 	</button>
 
 	<p class="mt-6 text-center text-sm text-zinc-600 dark:text-zinc-400">
