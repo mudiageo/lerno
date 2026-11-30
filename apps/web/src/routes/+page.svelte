@@ -117,20 +117,35 @@
 
 <style>
 	.site {
-		--paper: #f6f6f1;
-		--ink: #17233a;
+		--paper: var(--background);
+		--ink: var(--foreground);
 		--highlighter: #ffd447;
 		--teal: #0f8f7e;
 		--cloud: #3a63c8;
-		--rule: #d9dcd4;
+		--rule: var(--border);
 		--teal-deep: #0b6d61;
+		--chip-ink: var(--card);
 
 		min-height: 100vh;
 		background: var(--paper);
 		color: var(--ink);
-		font-family: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+		font-family: var(--font-sans, 'Bricolage Grotesque', sans-serif);
 		font-weight: 400;
 		-webkit-font-smoothing: antialiased;
+	}
+
+	.site h1,
+	.site h2,
+	.site h3 {
+		font-family: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+	}
+
+	:global(.dark) .site {
+		--highlighter: color-mix(in srgb, #ffd447 35%, var(--card));
+		--teal: #5eead4;
+		--teal-deep: #2dd4bf;
+		--cloud: #93c5fd;
+		--chip-ink: var(--primary-foreground);
 	}
 
 	.site a {
@@ -140,7 +155,7 @@
 	}
 
 	.site a:focus-visible {
-		outline: 3px solid var(--cloud);
+		outline: 3px solid var(--ring);
 		outline-offset: 4px;
 		border-radius: 2px;
 	}
@@ -229,8 +244,9 @@
 
 	.nav-cta,
 	.btn-primary {
-		background: var(--highlighter);
-		color: var(--ink);
+		background: var(--primary);
+		border-color: var(--primary);
+		color: var(--primary-foreground);
 	}
 
 	.btn-outline {
@@ -244,9 +260,9 @@
 	}
 
 	.btn-dark {
-		border-color: var(--ink);
-		background: var(--ink);
-		color: var(--paper);
+		background: var(--primary);
+		border-color: var(--primary);
+		color: var(--primary-foreground);
 	}
 
 	.hero {
@@ -288,9 +304,10 @@
 	.card {
 		width: min(100%, 400px);
 		padding: 28px 26px 30px;
-		border: 1px solid var(--ink);
-		background: var(--paper);
-		box-shadow: 9px 9px 0 var(--rule);
+		border: 1px solid var(--rule);
+		background: var(--card);
+		color: var(--card-foreground);
+		box-shadow: 9px 9px 0 var(--muted);
 		transform: rotate(-2.5deg);
 	}
 
@@ -329,7 +346,7 @@
 		flex: none;
 		padding: 5px 8px;
 		border-radius: 3px;
-		color: #fff;
+		color: var(--chip-ink);
 		font-size: 0.7rem;
 		font-weight: 800;
 		letter-spacing: 0.02em;
@@ -459,7 +476,7 @@
 	.device-list span,
 	.cloud-list dd {
 		display: block;
-		color: #35425c;
+		color: var(--muted-foreground);
 	}
 
 	.cloud-list dd {
