@@ -73,9 +73,16 @@
 			{/snippet}
 		</Popover.Trigger>
 
-		<Popover.Content class="w-80 max-w-[calc(100vw-2rem)] p-0" align="start">
-			<Command.Root>
-				<Command.Input bind:value={search} placeholder="Search or type a course code..." />
+		<Popover.Content
+			class="w-80 max-w-[calc(100vw-2rem)] border-border bg-popover p-0 text-popover-foreground shadow-2xl"
+			align="start"
+		>
+			<Command.Root class="bg-popover text-popover-foreground">
+				<Command.Input
+					bind:value={search}
+					class="bg-transparent text-foreground placeholder:text-muted-foreground"
+					placeholder="Search or type a course code..."
+				/>
 				<Command.List>
 					<Command.Empty>No courses found. Type a code to use it.</Command.Empty>
 
