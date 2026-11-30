@@ -73,6 +73,22 @@ export function createAuthOptions(config: AuthConfig): BetterAuthOptions {
       },
     },
 
+    account: {
+      accountLinking: {
+        enabled: true,
+        disableImplicitLinking: false,
+        // Password sign-ups are not locally verified because
+        // emailAndPassword.requireEmailVerification is false. Google supplies a
+        // verified email claim, so let that claim link an existing account
+        // with the exact same email instead of showing ACCOUNT_NOT_LINKED.
+        requireLocalEmailVerified: false,
+        // Only link the email Google verified; never merge different addresses
+        // or overwrite the existing profile from the provider.
+        allowDifferentEmails: false,
+        updateUserInfoOnLink: false,
+      },
+    },
+
     session: {
       expiresIn: 60 * 60 * 24 * 30, // 30 days
       updateAge: 60 * 60 * 24, // refresh if older than 1 day
