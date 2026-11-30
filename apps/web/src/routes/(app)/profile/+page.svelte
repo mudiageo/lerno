@@ -5,6 +5,7 @@
 	import { Badge } from '@lerno/ui/components/ui/badge';
 	import { Button } from '@lerno/ui/components/ui/button';
 	import { Separator } from '@lerno/ui/components/ui/separator';
+	import { Skeleton } from '@lerno/ui/components/ui/skeleton';
 	import { XpBadge } from '@lerno/ui/components/gamification';
 	import { PostCard } from '@lerno/ui/components/feed';
 	import { toast } from '@lerno/ui/components/ui/sonner';
