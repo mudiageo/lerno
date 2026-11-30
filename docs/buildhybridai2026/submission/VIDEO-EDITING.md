@@ -8,14 +8,15 @@ A storyboard is **not** required by Devpost. The generated shotboard is only an 
 
 ## Assets already generated
 
-| File                                                                         | Use                                                   |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------- |
-| [`video-assets/title-card.png`](./video-assets/title-card.png)               | Put at the start for 2 seconds. 1920×1080.            |
-| [`video-assets/end-card.png`](./video-assets/end-card.png)                   | Put at the end for 3 seconds. 1920×1080.              |
-| [`video-assets/captions-primary.srt`](./video-assets/captions-primary.srt)   | Starter captions if the on-device badge is available. |
-| [`video-assets/captions-fallback.srt`](./video-assets/captions-fallback.srt) | Starter captions if the badge reads `unavailable`.    |
-| [`video-storyboard.jpg`](./video-storyboard.jpg)                             | One-page visual shot list.                            |
-| [`screenshots/`](./screenshots/)                                             | Devpost gallery images, 1200×800 (3:2).               |
+| File                                                                         | Use                                                                     |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [`video-assets/title-card.png`](./video-assets/title-card.png)               | Put at the start for 2 seconds. 1920×1080.                              |
+| [`video-assets/end-card.png`](./video-assets/end-card.png)                   | Put at the end for 3 seconds. 1920×1080.                                |
+| [`video-assets/captions-primary.srt`](./video-assets/captions-primary.srt)   | Starter captions if the on-device badge is available.                   |
+| [`video-assets/captions-fallback.srt`](./video-assets/captions-fallback.srt) | Starter captions if the badge reads `unavailable`.                      |
+| [`video-assets/generate-assets.py`](./video-assets/generate-assets.py)       | Regenerates cards, thumbnail and contact sheet with the canonical logo. |
+| [`video-storyboard.jpg`](./video-storyboard.jpg)                             | One-page visual shot list.                                              |
+| [`screenshots/`](./screenshots/)                                             | Devpost gallery images, 1200×800 (3:2).                                 |
 
 The SRT files are a **starting point**: adjust wording or timing so captions match what you actually say. Use the fallback file if you skip the offline shot.
 

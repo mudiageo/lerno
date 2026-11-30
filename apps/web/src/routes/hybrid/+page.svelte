@@ -1,4 +1,5 @@
 <script lang="ts">
+	import logo from '#lib/assets/lerno-logo.svg';
 	import { Button } from '@lerno/ui/components/ui/button';
 	import { useSession } from '#lib/auth.svelte.js';
 	import CurriculumBootstrap from '#lib/components/hybrid/CurriculumBootstrap.svelte';
@@ -25,11 +26,7 @@
 			class="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3 md:px-6"
 		>
 			<div class="flex min-w-0 flex-1 items-center gap-3">
-				<div
-					class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-500 shadow-lg"
-				>
-					<span class="text-lg font-black text-white">L</span>
-				</div>
+				<img src={logo} alt="" width="36" height="36" class="shrink-0" />
 				<div class="min-w-0">
 					<h1 class="truncate text-base font-bold tracking-tight">Hybrid AI Lab</h1>
 					<p class="text-[11px] text-muted-foreground">Web/Chrome demo</p>

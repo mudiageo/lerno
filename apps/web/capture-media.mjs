@@ -33,7 +33,14 @@ for (let i = 0; i < 30; i++) {
   try {
     const res = await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 10000 });
     const text = await page.locator('body').innerText();
-    if (res?.ok() && text.includes('Study keeps going')) {
+    const src = await page.locator('header img').first().getAttribute('src').catch(() => null);
+    let logoReady = false;
+    if (src) {
+      const svgResponse = await context.request.get(new URL(src, base).toString());
+      const svg = await svgResponse.text();
+      logoReady = svg.includes('url(#lernoBlue)') && svg.includes('M77 54 V135 H130');
+    }
+    if (res?.ok() && text.includes('Study keeps going') && logoReady) {
       deployed = true;
       break;
     }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import logo from '#lib/assets/lerno-logo.svg';
 	import { useSession } from '#lib/auth.svelte.js';
 	import { goto } from '$app/navigation';
 	import { ModeWatcher } from 'mode-watcher';
@@ -42,9 +43,7 @@
 {#if session?.isPending}
 	<div class="flex min-h-screen items-center justify-center bg-background">
 		<div class="flex flex-col items-center gap-3">
-			<div class="flex size-10 items-center justify-center rounded-xl bg-brand-500 shadow-lg">
-				<span class="text-xl font-black text-white">L</span>
-			</div>
+			<img src={logo} alt="Lerno" width="36" height="36" />
 			<div
 				class="h-6 w-6 animate-spin rounded-full border-2 border-brand-200 border-t-brand-500"
 			></div>
