@@ -1,5 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
+  import { goto } from "$app/navigation";
+  import logo from "#lib/assets/lerno-logo.svg";
   import Home from "@lucide/svelte/icons/house";
   import Tv from "@lucide/svelte/icons/tv";
   import BookOpen from "@lucide/svelte/icons/book-open";
@@ -17,15 +19,18 @@
   import { Separator } from "#lib/components/ui/separator/index.js";
   import Clapperboard from "@lucide/svelte/icons/clapperboard";
   import Sparkles from "@lucide/svelte/icons/sparkles";
+  import Zap from "@lucide/svelte/icons/zap";
+  import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 
-  let { user, onCompose }: { user?: any; onCompose?: () => void } = $props();
+  let { user, onCompose, onSignOut }: { user?: any; onCompose?: () => void; onSignOut?: () => void } = $props();
 
   const navItems = [
     { href: "/feed", icon: Home, label: "Feed" },
     { href: "/watch", icon: Tv, label: "Watch" },
     { href: "/watch/shorts", icon: Clapperboard, label: "Shorts" },
     { href: "/study", icon: BookOpen, label: "Study" },
-    { href: "/hybrid", icon: Sparkles, label: "Hybrid AI" },
+    { href: "/hybrid", icon: Zap, label: "Hybrid AI" },
+    { href: "/ai-tools", icon: Sparkles, label: "AI Tools" },
     { href: "/live", icon: Radio, label: "Live" },
     { href: "/communities", icon: Users, label: "Communities" },
     { href: "/leaderboard", icon: Trophy, label: "Leaderboard" },
@@ -41,11 +46,7 @@
     href="/feed"
     class="flex items-center gap-2.5 px-2 py-2 mb-4 rounded-xl hover:bg-accent transition-colors"
   >
-    <div
-      class="size-8 rounded-xl bg-brand-500 flex items-center justify-center shrink-0 shadow-lg shadow-brand-500/25"
-    >
-      <span class="font-black text-sm text-white">L</span>
-    </div>
+    <img src={logo} alt="" class="size-8 shrink-0" />
     <span
       class="hidden xl:block text-lg font-black tracking-tight text-foreground"
       >Lerno</span
@@ -63,7 +64,7 @@
 
   <!-- Nav items -->
   <div class="flex flex-col gap-0.5 flex-1">
-    {#each navItems as item}
+    {#each navItems as item (item.href)}
       {@const active = page.url.pathname.startsWith(item.href)}
       <Tooltip.Root>
         <Tooltip.Trigger>
@@ -113,27 +114,34 @@
   </a>
 
   <!-- User profile -->
-  <a
-    href="/profile"
-    class="flex items-center gap-3 px-2 xl:px-3 py-2.5 mt-1 rounded-xl hover:bg-accent transition-colors group"
-  >
-    <Avatar.Root
-      class="size-8 shrink-0 ring-2 ring-border group-hover:ring-brand-400 transition-all"
+  <DropdownMenu.Root>
+    <DropdownMenu.Trigger
+      class="flex items-center gap-3 px-2 xl:px-3 py-2.5 mt-1 rounded-xl hover:bg-accent transition-colors group"
     >
-      <Avatar.Image src={user?.image} alt={user?.name} />
-      <Avatar.Fallback
-        class="bg-brand-100 text-brand-700 dark:bg-brand-900 dark:text-brand-300 text-xs font-bold"
+      <Avatar.Root
+        class="size-8 shrink-0 ring-2 ring-border group-hover:ring-brand-400 transition-all"
       >
-        {user?.name?.[0] ?? "U"}
-      </Avatar.Fallback>
-    </Avatar.Root>
-    <div class="hidden xl:block min-w-0">
-      <p class="text-sm font-semibold text-foreground truncate">
-        {user?.name ?? "User"}
-      </p>
-      <p class="text-xs text-muted-foreground truncate">
-        @{user?.username ?? user?.email?.split("@")[0] ?? "user"}
-      </p>
-    </div>
-  </a>
+        <Avatar.Image src={user?.image} alt={user?.name} />
+        <Avatar.Fallback
+          class="bg-brand-100 text-brand-700 dark:bg-brand-900 dark:text-brand-300 text-xs font-bold"
+        >
+          {user?.name?.[0] ?? "U"}
+        </Avatar.Fallback>
+      </Avatar.Root>
+      <div class="hidden xl:block min-w-0">
+        <p class="text-sm font-semibold text-foreground truncate">
+          {user?.name ?? "User"}
+        </p>
+        <p class="text-xs text-muted-foreground truncate">
+          @{user?.username ?? user?.email?.split("@")[0] ?? "user"}
+        </p>
+      </div>
+    </DropdownMenu.Trigger>
+    <DropdownMenu.Content side="right" align="end" class="w-48">
+      <DropdownMenu.Item onSelect={() => goto("/profile")}>Profile</DropdownMenu.Item>
+      <DropdownMenu.Item onSelect={() => goto("/settings")}>Settings</DropdownMenu.Item>
+      <DropdownMenu.Separator />
+      <DropdownMenu.Item onSelect={() => onSignOut?.()}>Sign out</DropdownMenu.Item>
+    </DropdownMenu.Content>
+  </DropdownMenu.Root>
 </nav>

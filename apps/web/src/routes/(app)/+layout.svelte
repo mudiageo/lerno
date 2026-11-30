@@ -1,6 +1,6 @@
 <script lang="ts">
 	import logo from '#lib/assets/lerno-logo.svg';
-	import { useSession } from '#lib/auth.svelte.js';
+	import { signOut, useSession } from '#lib/auth.svelte.js';
 	import { goto } from '$app/navigation';
 	import { ModeWatcher } from 'mode-watcher';
 	import {
@@ -18,6 +18,11 @@
 	const user = $derived(session.data?.user);
 
 	let commandOpen = $state(false);
+
+	async function handleSignOut() {
+		await signOut();
+		goto('/sign-in');
+	}
 
 	$effect(() => {
 		function handleKey(e: KeyboardEvent) {
@@ -55,6 +60,7 @@
 		<!-- Desktop sidebar -->
 		<Sidebar
 			{user}
+			onSignOut={handleSignOut}
 			onCompose={() => {
 				/* TODO: open composer sheet */
 			}}

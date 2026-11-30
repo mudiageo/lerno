@@ -1,4 +1,5 @@
 <script lang="ts">
+  import logo from "#lib/assets/lerno-logo.svg";
   import Search from "@lucide/svelte/icons/search";
   import Bell from "@lucide/svelte/icons/bell";
   import Moon from "@lucide/svelte/icons/moon";
@@ -26,11 +27,7 @@
 >
   <!-- Logo -->
   <a href="/feed" class="flex items-center gap-2 mr-2">
-    <div
-      class="size-7 rounded-lg bg-brand-500 flex items-center justify-center shadow-sm"
-    >
-      <span class="text-xs font-black text-white">L</span>
-    </div>
+    <img src={logo} alt="" class="size-7 shrink-0" />
     <span class="text-base font-black tracking-tight text-foreground"
       >Lerno</span
     >

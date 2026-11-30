@@ -5,6 +5,7 @@
   import BookOpen from "@lucide/svelte/icons/book-open";
   import Clapperboard from "@lucide/svelte/icons/clapperboard";
   import User from "@lucide/svelte/icons/user";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
 
   const tabs = [
     { href: "/feed", icon: Home, label: "Feed" },
@@ -12,6 +13,7 @@
     { href: "/courses", icon: GraduationCap, label: "Courses" },
     { href: "/study", icon: BookOpen, label: "Study" },
     { href: "/profile", icon: User, label: "Me" },
+    { href: "/ai-tools", icon: Sparkles, label: "AI Tools" },
   ];
 </script>
 
@@ -19,7 +21,7 @@
   class="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/90 dark:bg-background/95 backdrop-blur-lg border-t border-border pb-safe"
 >
   <div class="flex">
-    {#each tabs as tab}
+    {#each tabs as tab (tab.href)}
       {@const active = page.url.pathname.startsWith(tab.href)}
       {@const Icon = tab.icon}
       <a
