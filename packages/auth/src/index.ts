@@ -101,7 +101,14 @@ export function createAuthOptions(config: AuthConfig): BetterAuthOptions {
         image: 'avatarUrl',
       },
       additionalFields: {
-        username: { type: 'string', required: true },
+        // OAuth providers such as Google do not supply a username. Keep the
+        // field required in the database, but give new social accounts a unique
+        // placeholder; onboarding lets the user replace it.
+        username: {
+          type: 'string',
+          required: true,
+          defaultValue: () => `learner-${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`,
+        },
         bio: { type: 'string', required: false },
         plan: { type: 'string', required: true, defaultValue: 'free' },
         aiEnabled: { type: 'boolean', required: false, defaultValue: true },
