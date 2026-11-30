@@ -6,10 +6,20 @@ Only the **first 3 minutes** are reviewed. Target **2:45**. Upload immediately a
 
 1. **Free memory.** Close spare Chrome tabs. This machine has ~8 GB total and very little free; the on-device model download needs room.
 2. **Browser:** current Chrome Desktop (158 here). **No browser flag is required.** Open `https://lerno.mudiageo.tech/hybrid` in your normal profile.
-3. **Prepare the model:** click **Prepare model** once and wait until the capability badge reads **On-device model ready**. Keep that tab open. If it stays _unavailable_, use the fallback line in shot 2 — never claim `ON_DEVICE` when the badge says otherwise.
+3. **Prepare the model:** click **Prepare model** once and wait until the capability badge reads **On-device model ready**. Keep that tab open. On this recording machine Chrome reports `unavailable` even after 8+ minutes, so plan on the fallback below unless your own Chrome reports `downloadable`/`ready`. Never claim `ON_DEVICE` when the badge says otherwise.
 4. **Signed-in check:** in another tab, sign in with `judge@lerno.app` / `HybridJudge2026!`, confirm `/ai-tools` and `/ai-tools/history` show the seeded courses and results, then close that tab. You will sign in on camera at shot 7.
-5. **Recorder:** full screen at 1080p (Windows Game Bar: `Win+Alt+R`), notifications muted, no password-manager popups.
+5. **Recorder:** OBS Studio (setup below), notifications muted, no password-manager popups.
 6. **Never show** `.env`, console secrets, App Check debug tokens, real student data or private emails. The demo account password is public by design; that is fine.
+
+## OBS setup (once, then a 10-second test)
+
+- **Settings → Video:** Base (Canvas) `1920x1080`, Output `1920x1080`, FPS `30`.
+- **Settings → Output:** Output Mode `Advanced`, Recording Format `mp4` (or `mkv` then remux), Encoder `NVENC H.264` if available otherwise `x264` on `veryfast`, Rate Control `CBR`, Bitrate `6000 kbps`, Audio `AAC` `160 kbps` `48 kHz`.
+- **Sources:** `Window Capture` → the **Chrome window** (not Display Capture, so nothing else leaks on camera). For the offline shot, dock DevTools → Network inside that same Chrome window so it stays in frame; use Display Capture only if you want to show the Wi‑Fi toggle.
+- **Audio:** add `Mic/Aux` only if you narrate, with noise suppression on. Otherwise remove the source.
+- **Hotkeys:** set Start/Stop Recording to keys you can press without leaving Chrome (for example `Ctrl+Alt+R` / `Ctrl+Alt+S`).
+- **Test:** record 10 seconds, stop, play it back — confirm Chrome is sharp, audio is audible, and no OBS controls are in frame.
+- **Disk:** confirm the recording directory has at least 2 GB free.
 
 ## Shot list
 
