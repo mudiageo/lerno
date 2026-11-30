@@ -2,7 +2,7 @@
 
 ## Which editor?
 
-Use **Shotcut**. It is free, open-source, and more predictable than OpenShot for trimming, text and H.264 export on Windows. OpenShot is fine if you already prefer its drag-and-drop layout, but Shotcut is the safer choice for a timed 2:45 submission.
+Use **Shotcut** or **OpenShot** — both are free and open-source. Shotcut is a little more predictable for precise cuts; OpenShot is simpler if you already prefer its drag-and-drop layout. Both workflows are below, so use the one you already have open.
 
 A storyboard is **not** required by Devpost. The generated shotboard is only an OBS aid; see [`SHOTBOARD.md`](./SHOTBOARD.md).
 
@@ -64,13 +64,45 @@ The SRT files are a **starting point**: adjust wording or timing so captions mat
    - Watch the **first 3 minutes** exactly as YouTube will show it.
    - Confirm audio is audible, captions are readable, and the end card appears.
 
-## If you choose OpenShot instead
+## Step-by-step in OpenShot
 
-- Drag the recording and both PNG cards onto the timeline.
-- Use the **Razor** tool (or `S`) to split, then right-click → `Remove` unwanted clips.
-- Drag audio to an Audio track and lower its volume in clip properties.
-- Export with `H.264 MP4`, `1920×1080`, `30 fps`.
-- OpenShot is simpler to look at, but Shotcut tends to be steadier for precise cuts and export.
+1. **Create the project**
+   - `File → New Project`.
+   - `File → Choose Profile` → **HD 1080p 30 fps**.
+
+2. **Import everything**
+   - `File → Import Files` (or drag into **Project Files**): the OBS recording, `title-card.png`, `end-card.png`, and your music file.
+   - Drag **title-card.png** to the first video track. Select it → `Properties` → set duration to **2 seconds**.
+   - Drag the **recording** after it.
+   - Drag **end-card.png** last. Set its duration to **3 seconds**.
+   - If a PNG does not fill the frame, use `Properties → Scale` / **Keep aspect ratio** to fit it.
+
+3. **Cut out waiting**
+   - Click the timeline and press `Shift+3` to give it keyboard focus.
+   - Move the playhead to a pause or loading section. Press `Ctrl+K` to split.
+   - Select the unwanted clip and press `Delete`, or right-click → **Remove** so the timeline closes the gap.
+   - Use `←` / `→` for frame steps and `,` / `.` to nudge. Aim for **≤ 2:45**; do not leave 10 seconds of model loading.
+
+4. **Add music**
+   - Drag the audio file to an **A1** track.
+   - Select the music clip → `Properties → Volume`; keep it around **0.08–0.12** so narration stays clear. An audio **Compressor** effect also helps.
+   - Use instrumental, licence-safe music only.
+
+5. **Add captions**
+   - Show the captions panel with `View → Docks → Captions`.
+   - Import `video-assets/captions-fallback.srt` if the capability badge reads `unavailable`; use `captions-primary.srt` only if you genuinely demonstrate on-device behaviour.
+   - If your OpenShot version does not expose an import button, drag the **Caption** effect onto the recording clip and paste the SRT text into its `caption_text` property.
+   - In the Caption properties, use roughly **font size 36–42**, **bottom margin 0.08**, **background alpha 0.35**, and **fade in/out 0.1**. Drag the white caption rectangle in the preview so it does not cover the capability badge or `ON_DEVICE` / `IN_CLOUD` labels.
+
+6. **Export**
+   - `File → Export Video`.
+   - Simple mode: format **MP4**, profile **HD 1080p 30 fps**, quality **High** (≈6000 kbps).
+   - Advanced mode: video codec **libx264 / H.264**, audio codec **AAC 160 kbps / 48 kHz**.
+   - Export to `lerno-demo.mp4`.
+
+7. **Check the export**
+   - Watch the first **3 minutes** exactly as YouTube will show it.
+   - Confirm audio is audible, captions are readable, and the end card appears.
 
 ## Final video checklist
 
