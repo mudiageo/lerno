@@ -1,0 +1,39 @@
+1
+00:00:00,000 --> 00:00:04,000
+Lerno — Hybrid AI
+
+2
+00:00:04,000 --> 00:00:15,000
+Lerno already helped students with notes, quizzes and past questions.
+
+3
+00:00:15,000 --> 00:00:30,000
+This browser has no on-device model, so the app truthfully uses Firebase AI Logic cloud fallback and labels it IN_CLOUD.
+
+4
+00:00:30,000 --> 00:00:55,000
+No account needed. Revision Pack turns notes into exam-style flashcards.
+
+5
+00:00:55,000 --> 00:01:15,000
+Private Pass masks names and IDs locally before any cloud call.
+
+6
+00:01:15,000 --> 00:01:35,000
+Instant and Enhanced: a quick answer first, then a deeper one only when needed.
+
+7
+00:01:35,000 --> 00:01:50,000
+Curriculum Bootstrap reads a prospectus into structured courses. Nothing saves until you review it.
+
+8
+00:01:50,000 --> 00:02:05,000
+Snap-and-Mark escalates image questions to the cloud, and the badge shows it.
+
+9
+00:02:05,000 --> 00:02:35,000
+Signed-in results join your account only after review. Private is the default.
+
+10
+00:02:35,000 --> 00:02:45,000
+Every judged inference call goes through Firebase AI Logic. Thanks.

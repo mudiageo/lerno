@@ -2,7 +2,7 @@
 
 A storyboard is **not required for Devpost**. This is an OBS cue sheet so you can see the arrangement before recording. Open [`video-storyboard.jpg`](./video-storyboard.jpg) for the one-page contact sheet, then follow the table below while recording.
 
-Target duration: **2:45**. Only the first **3:00** is reviewed. Full recording/narration details are in [`DEMO-SCRIPT.md`](./DEMO-SCRIPT.md).
+Target duration: **2:45**. Only the first **3:00** is reviewed. Full recording/narration details are in [`DEMO-SCRIPT.md`](./DEMO-SCRIPT.md), and beginner editing steps are in [`VIDEO-EDITING.md`](./VIDEO-EDITING.md).
 
 ![Lerno demo video contact sheet](./video-storyboard.jpg)
 

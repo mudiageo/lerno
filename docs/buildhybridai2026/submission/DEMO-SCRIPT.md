@@ -2,7 +2,7 @@
 
 Only the **first 3 minutes** are reviewed. Target **2:45**. Upload immediately after recording: YouTube processing can take hours, and the submission freezes at **30 Nov, 22:00 UTC**.
 
-For a visual cue sheet with screenshots and a one-page contact sheet, open [`SHOTBOARD.md`](./SHOTBOARD.md) and [`video-storyboard.jpg`](./video-storyboard.jpg). A storyboard is not required by Devpost; it just makes the OBS run easier.
+For a visual cue sheet with screenshots and a one-page contact sheet, open [`SHOTBOARD.md`](./SHOTBOARD.md) and [`video-storyboard.jpg`](./video-storyboard.jpg). For beginner editing in Shotcut or OpenShot, plus generated title/end cards and starter captions, see [`VIDEO-EDITING.md`](./VIDEO-EDITING.md). A storyboard is not required by Devpost; it just makes the OBS run easier.
 
 ## Pre-flight (before pressing record)
 
