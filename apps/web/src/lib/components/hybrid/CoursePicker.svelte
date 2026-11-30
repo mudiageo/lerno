@@ -56,7 +56,7 @@
 <div class="space-y-1.5">
 	<label for={`${id}-trigger`} class="text-xs font-medium text-foreground">{label}</label>
 
-	<Popover.Root bind:open>
+	<Popover.Root bind:open onOpenChange={(next) => (search = next ? search : '')}>
 		<Popover.Trigger bind:ref={triggerRef} {disabled}>
 			{#snippet child({ props })}
 				<Button
@@ -73,9 +73,9 @@
 			{/snippet}
 		</Popover.Trigger>
 
-		<Popover.Content class="w-(--bits-popover-anchor-width) p-0" align="start">
-			<Command.Root bind:value={search}>
-				<Command.Input placeholder="Search or type a course code..." />
+		<Popover.Content class="w-80 max-w-[calc(100vw-2rem)] p-0" align="start">
+			<Command.Root>
+				<Command.Input bind:value={search} placeholder="Search or type a course code..." />
 				<Command.List>
 					<Command.Empty>No courses found. Type a code to use it.</Command.Empty>
 
