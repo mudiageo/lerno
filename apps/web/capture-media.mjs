@@ -36,9 +36,10 @@ for (let i = 0; i < 30; i++) {
     const src = await page.locator('header img').first().getAttribute('src').catch(() => null);
     let logoReady = false;
     if (src) {
-      const svgResponse = await context.request.get(new URL(src, base).toString());
-      const svg = await svgResponse.text();
-      logoReady = svg.includes('url(#lernoBlue)') && svg.includes('M77 54 V135 H130');
+      const svg = src.startsWith('data:')
+        ? decodeURIComponent(src.slice(src.indexOf(',') + 1))
+        : await (await context.request.get(new URL(src, base).toString())).text();
+      logoReady = svg.includes('lernoBlue') && svg.includes('M77 54 V135 H130');
     }
     if (res?.ok() && text.includes('Study keeps going') && logoReady) {
       deployed = true;
