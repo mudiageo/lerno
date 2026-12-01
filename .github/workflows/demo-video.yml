@@ -86,7 +86,7 @@ jobs:
         env:
           DEMO_URL: ${{ inputs.demo_url }}
           CHROME_PROFILE_DIR: .chrome-on-device-profile
-          PREPARE_WAIT_SECONDS: ${{ inputs.record_only && '30' || '900' }}
+          PREPARE_WAIT_SECONDS: ${{ inputs.record_only && '30' || '120' }}
           PLAYWRIGHT_CHANNEL: chrome
         run: |
           xvfb-run -a --server-args="-screen 0 1600x1000x24" \
