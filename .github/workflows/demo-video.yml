@@ -29,6 +29,10 @@ on:
         description: Force the on-device narration even if the probe fails
         type: boolean
         default: false
+      record_only:
+        description: Skip narration and just record the screen (selector check)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,7 +86,7 @@ jobs:
         env:
           DEMO_URL: ${{ inputs.demo_url }}
           CHROME_PROFILE_DIR: .chrome-on-device-profile
-          PREPARE_WAIT_SECONDS: '900'
+          PREPARE_WAIT_SECONDS: ${{ inputs.record_only && '30' || '900' }}
           PLAYWRIGHT_CHANNEL: chrome
         run: |
           xvfb-run -a --server-args="-screen 0 1600x1000x24" \
@@ -112,6 +116,11 @@ jobs:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
           set -euo pipefail
+          if [ "${{ inputs.record_only }}" = "true" ]; then
+            echo "record_only: fixed 8s blocks, no API calls."
+            node tools/video/tts.mjs --dry-run
+            exit 0
+          fi
           ARGS=(--voice "${{ inputs.voice_id }}")
           if [ "${{ steps.decide.outputs.on_device }}" = "1" ]; then ARGS+=(--on-device); fi
           node tools/video/tts.mjs "${ARGS[@]}"
@@ -127,9 +136,21 @@ jobs:
             node apps/web/scripts/record-demo.mjs
 
       - name: Assemble
+        if: inputs.record_only != true
         run: node tools/video/mux.mjs
 
+      - name: Upload raw recording
+        if: inputs.record_only == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: raw-recording
+          path: |
+            tools/video/out/raw
+            tools/video/out/marks.json
+          if-no-files-found: error
+
       - name: Upload narration audio
+        if: inputs.record_only != true
         uses: actions/upload-artifact@v4
         with:
           name: narration-audio
@@ -137,6 +158,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload silent picture lock
+        if: inputs.record_only != true
         uses: actions/upload-artifact@v4
         with:
           name: picture-lock
@@ -144,6 +166,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload combined video
+        if: inputs.record_only != true
         uses: actions/upload-artifact@v4
         with:
           name: lerno-demo
