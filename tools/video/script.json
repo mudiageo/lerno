@@ -88,7 +88,7 @@
         },
         {
           "waitForText": "ON_DEVICE|IN_CLOUD",
-          "timeout": 120000
+          "timeout": 45000
         },
         {
           "wait": 1200
@@ -118,7 +118,7 @@
         },
         {
           "waitForText": "Redacted copy",
-          "timeout": 60000
+          "timeout": 45000
         },
         {
           "wait": 2500
@@ -148,7 +148,7 @@
         },
         {
           "waitForText": "ON_DEVICE|IN_CLOUD",
-          "timeout": 120000
+          "timeout": 45000
         },
         {
           "wait": 1200
@@ -168,6 +168,12 @@
           "wait": 600
         },
         {
+          "clickText": "Paste text"
+        },
+        {
+          "wait": 300
+        },
+        {
           "fill": "#curriculum-text",
           "value": "CS201 — Data Structures (3 units). Topics: stacks, queues, linked lists, trees, hash tables, graph traversal.\nCS202 — Operating Systems (3 units). Topics: processes, scheduling, memory management, file systems.\nCS203 — Databases (2 units). Topics: relational model, SQL, normalisation, transactions."
         },
@@ -176,7 +182,7 @@
         },
         {
           "waitForText": "Extraction summary",
-          "timeout": 120000
+          "timeout": 45000
         },
         {
           "wait": 1500

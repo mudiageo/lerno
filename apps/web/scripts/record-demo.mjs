@@ -56,6 +56,21 @@ const shots = [
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
+/** When a scene fails, keep the evidence: what was on screen and what it said. */
+async function captureFailure(page, shot, error) {
+  const dir = join(outDir, 'failures');
+  await mkdir(dir, { recursive: true });
+  await page.screenshot({ path: join(dir, `${shot.id}.png`), fullPage: true }).catch(() => {});
+  const text = await page
+    .innerText('body')
+    .then((value) => value.replace(/\n{2,}/g, '\n').slice(0, 3000))
+    .catch(() => '(could not read page text)');
+  await writeFile(
+    join(dir, `${shot.id}.txt`),
+    `${String(error)}\n\n--- visible text ---\n${text}\n`
+  );
+}
+
 /** A visible cursor, because browser recordings do not capture the real one. */
 function installCursor() {
   if (document.getElementById('__demo_cursor')) return;
@@ -155,7 +170,13 @@ async function runStep(page, step) {
     return;
   }
   if (step.clickText) {
-    await humanClick(page, page.getByText(step.clickText, { exact: false }).first());
+    // Prefer a real button: prose can contain the same words.
+    const byRole = page.getByRole('button', { name: step.clickText, exact: true });
+    const target =
+      (await byRole.count()) > 0
+        ? byRole.first()
+        : page.getByText(step.clickText, { exact: false }).first();
+    await humanClick(page, target);
     return;
   }
   if (step.fill) {
@@ -238,6 +259,7 @@ for (const shot of shots) {
   } catch (error) {
     console.warn(`  ! ${shot.id}: ${String(error).split('\n')[0]}`);
     console.warn('    continuing — the shot is still held, so timing stays intact');
+    await captureFailure(page, shot, error);
   }
 
   await page.evaluate(installCursor).catch(() => {});
@@ -254,7 +276,12 @@ for (const shot of shots) {
     id: shot.id,
     start: Number(blockStart.toFixed(3)),
     hold: Number(((Date.now() - sceneStart) / 1000).toFixed(3)),
-    narrated: Boolean(shot.audio)
+    narrated: Boolean(shot.audio),
+    // What was actually on screen, so claims can be checked against the frame.
+    screen: await page
+      .innerText('body')
+      .then((value) => value.replace(/\n{2,}/g, '\n').trim().slice(0, 700))
+      .catch(() => '')
   });
   console.log(`• ${shot.id.padEnd(13)} start ${blockStart.toFixed(2)}s`);
 }
