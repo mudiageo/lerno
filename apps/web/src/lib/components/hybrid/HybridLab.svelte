@@ -1127,7 +1127,8 @@
 					<p class="mt-3 text-xs text-muted-foreground">
 						{privateResult.keptLocal} kept local · {privateResult.contextualRedactions} contextual
 						redactions · regex {privateResult.regexCounts.email}/{privateResult.regexCounts
-							.phone}/{privateResult.regexCounts.studentId}/{privateResult.regexCounts.url}
+							.phone}/{privateResult.regexCounts.studentId}/{privateResult.regexCounts
+							.name}/{privateResult.regexCounts.url}
 					</p>
 					<p class="mt-1 text-xs text-muted-foreground">
 						The original text is not sent to the cloud. Only this redacted copy is used downstream.

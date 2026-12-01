@@ -11,6 +11,7 @@ export interface MaskCounts {
   email: number;
   phone: number;
   studentId: number;
+  name: number;
   url: number;
 }
 
@@ -30,17 +31,30 @@ export interface PrivatePassResult {
 }
 
 const PATTERNS: Record<keyof MaskCounts, { regex: RegExp; token: string }> = {
+  studentId: {
+    // Matric/registration numbers, including alphanumeric ones such as
+    // "DEMO/000/000" or "matric 2021/CS/0142". The lookahead requires a digit
+    // so a plain name after the keyword is not swallowed.
+    regex:
+      /\b(?:matric|reg(?:istration)?|stu(?:dent)?|candidate|exam)\s*(?:no\.?|number|id)?\s*[:#-]?\s*(?=[A-Za-z0-9/.-]*\d)[A-Za-z0-9][A-Za-z0-9/.-]{3,}\b|\b[A-Z]{2,}[/-]\d{2,}[/-]\d{2,}\b/gi,
+    token: '[STUDENT_ID]',
+  },
+  name: {
+    // Explicitly labelled names: "Student: Ada Example", "Lecturer - J. Okoro".
+    // Keyword is case-insensitive; the name itself must stay capitalised so
+    // trailing words like "needs" are not swallowed.
+    regex:
+      /\b(?:[Ss]tudent|[Nn]ame|[Ll]ecturer|[Ss]upervisor|[Aa]dvisor|[Aa]dviser)\s*[:#-]\s*(?:[A-Z]\.\s*)?[A-Z][a-z'’-]+(?:\s+(?:[A-Z]\.\s*)?[A-Z][a-z'’-]+){0,2}/g,
+    token: '[NAME]',
+  },
   email: {
     regex: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
     token: '[EMAIL]',
   },
   phone: {
-    regex: /\b(?:\+\d{1,3}[\s-]?)?(?:\(?\d{3}\)?[\s-]?)\d{3}[\s-]?\d{4}\b/g,
+    regex:
+      /\b(?:\+\d{1,3}[\s-]?)?(?:\(?\d{3}\)?[\s-]?)\d{3}[\s-]?\d{4}\b|\b0\d{3}[\s-]?\d{3}[\s-]?\d{4}\b/g,
     token: '[PHONE]',
-  },
-  studentId: {
-    regex: /\b(?:STU|REG|MAT|MATRIC|STUDENT)[-\s]?\d{4,}\b|\b\d{2,4}[/-]\d{4,}\b/gi,
-    token: '[STUDENT_ID]',
   },
   url: {
     regex: /\b(?:https?:\/\/|www\.)[^\s]+/gi,
@@ -74,7 +88,7 @@ export function maskObviousIdentifiers(input: string): MaskResult {
   return {
     masked,
     counts,
-    total: counts.email + counts.phone + counts.studentId + counts.url,
+    total: counts.email + counts.phone + counts.studentId + counts.name + counts.url,
   };
 }
 
