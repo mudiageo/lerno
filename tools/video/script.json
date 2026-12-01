@@ -102,6 +102,12 @@
       "image": "screenshots/04-private-pass.jpg",
       "scene": [
         {
+          "goto": "/hybrid"
+        },
+        {
+          "waitForSelector": "#lab-tab-private"
+        },
+        {
           "click": "#lab-tab-private"
         },
         {
@@ -132,6 +138,12 @@
       "image": "screenshots/05-instant-enhanced.jpg",
       "scene": [
         {
+          "goto": "/hybrid"
+        },
+        {
+          "waitForSelector": "#lab-tab-instant"
+        },
+        {
           "click": "#lab-tab-instant"
         },
         {
@@ -161,6 +173,12 @@
       "id": "06-curriculum",
       "image": "screenshots/07-curriculum.jpg",
       "scene": [
+        {
+          "goto": "/hybrid"
+        },
+        {
+          "waitForSelector": "#curriculum-heading"
+        },
         {
           "scrollTo": "#curriculum-heading"
         },
