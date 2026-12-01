@@ -100,7 +100,7 @@
           "wait": 1200
         }
       ],
-      "text": "Revision packs. Paste your lecture notes, pick a course and a topic, hit generate. Back come cards — question, answer, hint. That tag shows where it ran.",
+      "text": "Revision packs. Paste in lecture notes, pick the course, give it a topic, hit generate. Back come cards — question on the front, answer on the back, and a hint if I need a nudge. That tag says where the work happened: here, in the cloud.",
       "textOnDevice": "Revision packs. Paste your lecture notes, pick a course and a topic, hit generate. Back come cards — question, answer, hint. See the tag? That one says on-device. That pack was built on this laptop and never left it."
     },
     {
@@ -172,7 +172,7 @@
           "wait": 1200
         }
       ],
-      "text": "Tutoring. Instant for the short answer, Enhanced when you want the long one. Private Pass runs first either way, so the cloud only ever sees redacted text. Here's the same question, twice.",
+      "text": "Tutoring. Ask a question and it answers twice: Instant keeps it short, Enhanced works through an example and flags an exam trap. Private Pass runs before either one, so the cloud only sees text with the personal details already stripped out. That line counts what stayed local.",
       "textOnDevice": "Tutoring. Instant for the short answer, Enhanced when you want the long one. With the local model ready, Instant stays on the device. Enhanced needs the cloud, so Private Pass runs first and only the redacted text goes out."
     },
     {
@@ -212,7 +212,7 @@
           "wait": 1500
         }
       ],
-      "text": "Curriculum import. Paste a prospectus or drop in a PDF, and you get structured courses back. Check the rows, fix anything that's off, then save."
+      "text": "Curriculum import. Paste a prospectus or drop in a PDF, and it pulls out the courses — codes, titles, units, topics. The summary tells you what it found and what it removed. Then you check the rows yourself and save. Nothing gets written to your plan until you say so."
     },
     {
       "id": "07-snap",
@@ -222,7 +222,7 @@
           "still": "screenshots/06-snap-and-mark.jpg"
         }
       ],
-      "text": "Snap and Mark. Photograph a past question, add your answer key, and it marks the working."
+      "text": "Snap and Mark. Take a photo of a past question, add the answer key, and it marks the working. If the image has to go to the cloud to be read, it says so."
     },
     {
       "id": "08-history",
@@ -232,7 +232,7 @@
           "still": "screenshots/10-ai-history.jpg"
         }
       ],
-      "text": "Sign in and History keeps everything in one place, filtered by kind, course or source. Signed out, it all stays on your device."
+      "text": "Sign in, and History puts every run in one place. Filter by the kind of task, by course, or by where it ran — on-device or cloud."
     },
     {
       "id": "09-close",
