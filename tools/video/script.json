@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "voiceSettings": {
+    "stability": 0.45,
+    "similarity_boost": 0.75,
+    "style": 0.2,
+    "use_speaker_boost": true
+  },
+  "blocks": [
+    {
+      "id": "01-intro",
+      "image": "screenshots/01-landing.jpg",
+      "text": "Lerno's a social app for students. People share notes, quiz each other, work through past papers — that was already there. New this weekend is a hybrid AI layer on Firebase AI Logic. Let me show you."
+    },
+    {
+      "id": "02-lab",
+      "image": "screenshots/02-hybrid-public.jpg",
+      "text": "This is the Hybrid Lab. You don't need an account. This badge says the on-device model isn't available in this browser, so everything falls back to the cloud. And the IN_CLOUD tag on each answer is honest about that.",
+      "textOnDevice": "This is the Hybrid Lab. You don't need an account. This browser has the on-device model ready, so Private Pass and revision packs can run right here. Anything that needs more depth goes to the cloud, and the label tells you which happened."
+    },
+    {
+      "id": "03-revision",
+      "image": "screenshots/03-revision-pack.jpg",
+      "text": "Okay, revision packs. I paste lecture notes, pick a course and topic, hit generate — and I get cards I can actually revise from. Question, answer, hint. See that IN_CLOUD badge? That's where it ran. We could have just called everything on-device and nobody would know, but that would be a lie, so the badge is part of the interface.",
+      "textOnDevice": "Okay, revision packs. I paste lecture notes, pick a course and topic, hit generate — and I get cards I can actually revise from. Question, answer, hint. See that ON_DEVICE badge? That pack never left the laptop. When the work needs the cloud instead, the badge changes, and you can see it change."
+    },
+    {
+      "id": "04-private",
+      "image": "screenshots/04-private-pass.jpg",
+      "text": "This one's the one I care about. Private Pass. There's a name and a matric number in this text. Redaction happens right here in the browser before anything goes near the cloud. All you see afterwards is the masked version, and this counter shows what got kept local. The original never leaves the tab."
+    },
+    {
+      "id": "05-tutor",
+      "image": "screenshots/05-instant-enhanced.jpg",
+      "text": "Next, tutoring. Instant is quick, Enhanced digs deeper. Both run Private Pass first, so the cloud only gets redacted text, and only when we actually need the depth. Same question, two answers, each with its own source tag. You can check it yourself."
+    },
+    {
+      "id": "06-curriculum",
+      "image": "screenshots/07-curriculum.jpg",
+      "text": "Then curriculum import. Paste a prospectus or upload the PDF, and it pulls out structured courses. The summary tells you where it ran and what Private Pass stripped. Then you look over the rows and edit them before anything saves. It doesn't quietly overwrite your courses."
+    },
+    {
+      "id": "07-snap",
+      "image": "screenshots/06-snap-and-mark.jpg",
+      "text": "Snap-and-Mark. Photo of a past question, answer key, and it marks the working. If it can't do the image on-device, it says it escalated to the cloud. No silent switch."
+    },
+    {
+      "id": "08-history",
+      "image": "screenshots/10-ai-history.jpg",
+      "text": "Last bit — the account side. Sign in, go to AI Tools, History has everything in one place. Filter by kind, course, source. The important part: signed out, that work just sits on your device. Nothing gets saved to an account until you review it and choose to. Default is private."
+    },
+    {
+      "id": "09-close",
+      "image": "screenshots/09-ai-tools.jpg",
+      "text": "So: a social learning app, with AI that tells you what it did. Every judged call runs through Firebase AI Logic. Apache-2.0 at github dot com slash mudiageo slash lerno."
+    }
+  ]
+}

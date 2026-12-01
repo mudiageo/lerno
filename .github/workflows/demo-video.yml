@@ -1,0 +1,77 @@
+name: Demo video
+
+# Builds the narrated demo video:
+#   narration (ElevenLabs) -> per-block audio
+#   render (ffmpeg)        -> silent picture lock + combined video
+# Artifacts: narration-audio, picture-lock, lerno-demo
+#
+# Requires a repository secret named ELEVENLABS_API_KEY.
+# Never commit the key.
+
+on:
+  workflow_dispatch:
+    inputs:
+      voice_id:
+        description: ElevenLabs voice id
+        required: false
+        default: 21m00Tcm4TlvDq8ikWAM
+      on_device:
+        description: Use the on-device narration variants (only if the badge really says ready)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check toolchain
+        run: |
+          node --version
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+
+      - name: Narration
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          set -euo pipefail
+          ARGS=(--voice "${{ inputs.voice_id }}")
+          if [ "${{ inputs.on_device }}" = "true" ]; then ARGS+=(--on-device); fi
+          node tools/video/tts.mjs "${ARGS[@]}"
+
+      - name: Render
+        run: node tools/video/render.mjs
+
+      - name: Upload narration audio
+        uses: actions/upload-artifact@v4
+        with:
+          name: narration-audio
+          path: tools/video/out/audio
+          if-no-files-found: error
+
+      - name: Upload silent picture lock
+        uses: actions/upload-artifact@v4
+        with:
+          name: picture-lock
+          path: tools/video/out/video
+          if-no-files-found: error
+
+      - name: Upload combined video
+        uses: actions/upload-artifact@v4
+        with:
+          name: lerno-demo
+          path: |
+            tools/video/out/lerno-demo.mp4
+            tools/video/out/captions.srt
+            tools/video/out/timings.json
+          if-no-files-found: error
