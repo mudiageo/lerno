@@ -117,14 +117,38 @@ try {
   await page.screenshot({ path: join(outDir, '02-badge-after.png') });
 
   // The page that actually knows what Chrome did with the model component.
+  // Debug pages ship disabled on stable, so enable them first.
   const internals = await browser.newPage();
   try {
-    await internals.goto('chrome://on-device-internals', { waitUntil: 'domcontentloaded' });
+    await internals.goto('chrome://chrome-urls');
+    await internals.waitForTimeout(1500);
+    const enable = internals.getByRole('button', { name: /enable debug pages/i });
+    if (await enable.isVisible().catch(() => false)) {
+      await enable.click();
+      await internals.waitForTimeout(1200);
+      report.debugPagesEnabled = true;
+    }
+
+    await internals.goto('chrome://on-device-internals');
     await internals.waitForTimeout(2500);
     await internals.screenshot({ path: join(outDir, '03-on-device-internals.png'), fullPage: true });
-    report.internals = (await internals.innerText('body')).slice(0, 4000);
+    report.internals = (await internals.innerText('body')).slice(0, 6000);
   } catch (error) {
     report.internals = { error: String(error) };
+  }
+
+  // Which components Chrome actually has, and whether the model one is present.
+  const components = await browser.newPage();
+  try {
+    await components.goto('chrome://components');
+    await components.waitForTimeout(3000);
+    await components.screenshot({ path: join(outDir, '04-components.png'), fullPage: true });
+    const text = await components.innerText('body');
+    report.components = text.slice(0, 6000);
+    report.componentsFound = /optimization guide/i.test(text);
+    report.onDeviceModelFound = /on device model|on-device model/i.test(text);
+  } catch (error) {
+    report.components = { error: String(error) };
   }
 
   const status = report.after?.availability;
@@ -151,7 +175,18 @@ console.log(`  report: ${join(outDir, 'report.json')}`);
 
 if (report.internals && typeof report.internals === 'string') {
   console.log('\n--- chrome://on-device-internals ---');
-  console.log(report.internals.slice(0, 1500));
+  console.log(report.internals.slice(0, 2500));
+}
+
+if (report.components && typeof report.components === 'string') {
+  console.log('\n--- chrome://components (optimization guide) ---');
+  console.log(
+    report.components
+      .split('\n')
+      .filter((line) => /optimization|model|nano/i.test(line))
+      .slice(0, 20)
+      .join('\n') || '(no matching component listed)'
+  );
 }
 
 // Keep the run honest about disk, which Chrome cares about.
