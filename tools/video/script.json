@@ -40,6 +40,9 @@
           "goto": "/hybrid"
         },
         {
+          "wait": 1000
+        },
+        {
           "waitForSelector": "#lab-tab-revision"
         },
         {
@@ -63,6 +66,12 @@
       "scene": [
         {
           "click": "#lab-tab-revision"
+        },
+        {
+          "waitForSelector": "#lab-panel-revision"
+        },
+        {
+          "wait": 400
         },
         {
           "click": "#revision-course-trigger"
@@ -111,10 +120,19 @@
           "goto": "/hybrid"
         },
         {
+          "wait": 1000
+        },
+        {
           "waitForSelector": "#lab-tab-private"
         },
         {
           "click": "#lab-tab-private"
+        },
+        {
+          "waitForSelector": "#lab-panel-private"
+        },
+        {
+          "wait": 400
         },
         {
           "wait": 500
@@ -147,10 +165,19 @@
           "goto": "/hybrid"
         },
         {
+          "wait": 1000
+        },
+        {
           "waitForSelector": "#lab-tab-instant"
         },
         {
           "click": "#lab-tab-instant"
+        },
+        {
+          "waitForSelector": "#lab-panel-instant"
+        },
+        {
+          "wait": 400
         },
         {
           "wait": 400
@@ -181,6 +208,9 @@
       "scene": [
         {
           "goto": "/hybrid"
+        },
+        {
+          "wait": 1000
         },
         {
           "waitForSelector": "#curriculum-heading"

@@ -34,6 +34,14 @@ const page = await context.newPage();
 const consoleLines = [];
 const failures = [];
 
+// Same injection the recorder uses, so the debug-token path is testable here.
+const appCheckToken = process.env.APPCHECK_DEBUG_TOKEN;
+if (appCheckToken) {
+  await context.addInitScript((token) => {
+    self.FIREBASE_APPCHECK_DEBUG_TOKEN = token;
+  }, appCheckToken);
+}
+
 page.on('console', (message) => {
   const text = message.text();
   consoleLines.push(text);

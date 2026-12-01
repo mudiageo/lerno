@@ -250,6 +250,24 @@ if (appCheckToken) {
 
 const createdAt = Date.now();
 const page = await context.newPage();
+
+// A cached profile is useful for the model component, but stale app data would
+// let an old pack appear as if it had just been generated. Start clean, and
+// keep the App Check exchange honest rather than reusing a cached token.
+await context.clearCookies().catch(() => {});
+await page
+  .goto(new URL('/', baseUrl).href, { waitUntil: 'domcontentloaded', timeout: 30000 })
+  .catch(() => {});
+await page
+  .evaluate(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    for (const database of (await indexedDB.databases?.()) ?? []) {
+      if (database.name) indexedDB.deleteDatabase(database.name);
+    }
+  })
+  .catch(() => {});
+
 await page.goto('about:blank');
 await page.evaluate(installCursor);
 
