@@ -30,7 +30,7 @@
           "scrollBy": 220
         }
       ],
-      "text": "This is Lerno. Students share notes, quiz each other, work through past papers — that's been there a while. What's new is the AI layer on top, built on Firebase AI Logic."
+      "text": "This is Lerno. You put in lecture notes, past questions, PDFs, and it turns them into flashcards, quizzes and exam feedback. That part's been around. What's new is the hybrid AI layer, built on Firebase AI Logic."
     },
     {
       "id": "02-lab",
@@ -54,7 +54,7 @@
           "wait": 1500
         }
       ],
-      "text": "This is the Hybrid Lab. No account, no setup. Up here it checks whether Chrome can run a model locally. On this laptop it can't, so it uses the cloud, and tells you that's what happened.",
+      "text": "This is the Hybrid Lab. No account, no setup. Up here it checks whether Chrome can run a model locally. This browser says no, so it falls back to the cloud, and it says that's what happened.",
       "textOnDevice": "This is the Hybrid Lab. No account, no setup. Up here it says Chrome has a local model ready, so Private Pass and revision packs can run right here on the laptop. When a job needs more than the local model can give, it goes to the cloud — and the tag flips to say so."
     },
     {
@@ -89,6 +89,12 @@
         {
           "waitForText": "ON_DEVICE|IN_CLOUD",
           "timeout": 45000
+        },
+        {
+          "clickText": "Show cards"
+        },
+        {
+          "wait": 1400
         },
         {
           "wait": 1200
