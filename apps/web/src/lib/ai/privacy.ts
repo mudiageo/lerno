@@ -44,7 +44,7 @@ const PATTERNS: Record<keyof MaskCounts, { regex: RegExp; token: string }> = {
     // Keyword is case-insensitive; the name itself must stay capitalised so
     // trailing words like "needs" are not swallowed.
     regex:
-      /\b(?:[Ss]tudent|[Nn]ame|[Ll]ecturer|[Ss]upervisor|[Aa]dvisor|[Aa]dviser)\s*[:#-]\s*(?:[A-Z]\.\s*)?[A-Z][a-z'’-]+(?:\s+(?:[A-Z]\.\s*)?[A-Z][a-z'’-]+){0,2}/g,
+      /\b(?:[Ss]tudent|[Nn]ame|[Ll]ecturer|[Ss]upervisor|[Aa]dvisor|[Aa]dviser|[Ee]xample)\s*[:#-]\s*(?:[A-Z]\.\s*)?[A-Z][a-z'’-]+(?:\s+(?:[A-Z]\.\s*)?[A-Z][a-z'’-]+){0,2}/g,
     token: '[NAME]',
   },
   email: {
@@ -53,7 +53,7 @@ const PATTERNS: Record<keyof MaskCounts, { regex: RegExp; token: string }> = {
   },
   phone: {
     regex:
-      /\b(?:\+\d{1,3}[\s-]?)?(?:\(?\d{3}\)?[\s-]?)\d{3}[\s-]?\d{4}\b|\b0\d{3}[\s-]?\d{3}[\s-]?\d{4}\b/g,
+      /(?:\+\d{1,3}[\s-]?)?\b(?:\(?\d{3}\)?[\s-]?)\d{3}[\s-]?\d{4}\b|\b0\d{3}[\s-]?\d{3}[\s-]?\d{4}\b/g,
     token: '[PHONE]',
   },
   url: {

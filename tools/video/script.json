@@ -1,5 +1,14 @@
 {
-  "version": 1,
+  "version": 2,
+  "baseUrl": "https://lerno.mudiageo.tech",
+  "viewport": {
+    "width": 1600,
+    "height": 900
+  },
+  "video": {
+    "width": 1920,
+    "height": 1080
+  },
   "voiceSettings": {
     "stability": 0.45,
     "similarity_boost": 0.75,
@@ -10,49 +19,200 @@
     {
       "id": "01-intro",
       "image": "screenshots/01-landing.jpg",
-      "text": "Lerno's a social app for students. People share notes, quiz each other, work through past papers — that was already there. New this weekend is a hybrid AI layer on Firebase AI Logic. Let me show you."
+      "scene": [
+        {
+          "goto": "/"
+        },
+        {
+          "wait": 900
+        },
+        {
+          "scrollBy": 220
+        }
+      ],
+      "text": "This is Lerno. Students share notes, quiz each other, work through past papers — that's been there a while. What's new is the AI layer on top, built on Firebase AI Logic."
     },
     {
       "id": "02-lab",
       "image": "screenshots/02-hybrid-public.jpg",
-      "text": "This is the Hybrid Lab. You don't need an account. This badge says the on-device model isn't available in this browser, so everything falls back to the cloud. And the IN_CLOUD tag on each answer is honest about that.",
-      "textOnDevice": "This is the Hybrid Lab. You don't need an account. This browser has the on-device model ready, so Private Pass and revision packs can run right here. Anything that needs more depth goes to the cloud, and the label tells you which happened."
+      "scene": [
+        {
+          "goto": "/hybrid"
+        },
+        {
+          "waitForSelector": "#lab-tab-revision"
+        },
+        {
+          "wait": 1200
+        },
+        {
+          "clickText": "Prepare model",
+          "optional": true,
+          "onDeviceOnly": true
+        },
+        {
+          "wait": 1500
+        }
+      ],
+      "text": "This is the Hybrid Lab. No account, no setup. Up here it checks whether Chrome can run a model locally. On this laptop it can't, so it uses the cloud, and tells you that's what happened.",
+      "textOnDevice": "This is the Hybrid Lab. No account, no setup. Up here it says Chrome has a local model ready, so Private Pass and revision packs can run right here on the laptop. When a job needs more than the local model can give, it goes to the cloud — and the tag flips to say so."
     },
     {
       "id": "03-revision",
       "image": "screenshots/03-revision-pack.jpg",
-      "text": "Okay, revision packs. I paste lecture notes, pick a course and topic, hit generate — and I get cards I can actually revise from. Question, answer, hint. See that IN_CLOUD badge? That's where it ran. We could have just called everything on-device and nobody would know, but that would be a lie, so the badge is part of the interface.",
-      "textOnDevice": "Okay, revision packs. I paste lecture notes, pick a course and topic, hit generate — and I get cards I can actually revise from. Question, answer, hint. See that ON_DEVICE badge? That pack never left the laptop. When the work needs the cloud instead, the badge changes, and you can see it change."
+      "scene": [
+        {
+          "click": "#lab-tab-revision"
+        },
+        {
+          "click": "#revision-course-trigger"
+        },
+        {
+          "type": "input[placeholder=\"Search or type a course code...\"]",
+          "value": "CS101",
+          "delay": 90
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "fill": "#rev-topic",
+          "value": "Big-O notation"
+        },
+        {
+          "fill": "#rev-notes",
+          "value": "Big-O notation describes an upper bound on growth. Bubble sort is O(n^2) because every pass compares adjacent pairs across the whole array, and the remaining unsorted region shrinks by one each pass. Merge sort is O(n log n): it splits the array in half, sorts each half, then merges in linear time. Big-Theta is a tight bound, Big-Omega a lower bound."
+        },
+        {
+          "clickText": "Generate pack"
+        },
+        {
+          "waitForText": "ON_DEVICE|IN_CLOUD",
+          "timeout": 120000
+        },
+        {
+          "wait": 1200
+        }
+      ],
+      "text": "Revision packs. Paste your lecture notes, pick a course and a topic, hit generate. Back come cards — question, answer, hint. That tag shows where it ran.",
+      "textOnDevice": "Revision packs. Paste your lecture notes, pick a course and a topic, hit generate. Back come cards — question, answer, hint. See the tag? That one says on-device. That pack was built on this laptop and never left it."
     },
     {
       "id": "04-private",
       "image": "screenshots/04-private-pass.jpg",
-      "text": "This one's the one I care about. Private Pass. There's a name and a matric number in this text. Redaction happens right here in the browser before anything goes near the cloud. All you see afterwards is the masked version, and this counter shows what got kept local. The original never leaves the tab."
+      "scene": [
+        {
+          "click": "#lab-tab-private"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "clickText": "Fake PII example"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "clickText": "Run Private Pass"
+        },
+        {
+          "waitForText": "Redacted copy",
+          "timeout": 60000
+        },
+        {
+          "wait": 2500
+        }
+      ],
+      "text": "Private Pass is my favourite. There's a name, an email, a matric number and a phone number in that text. It masks all of it in the browser, before anything reaches the cloud. What comes back is the clean copy — the original never leaves the tab.",
+      "textOnDevice": "Private Pass is my favourite. There's a name, an email, a matric number and a phone number in that text. It masks all of it in the browser, before anything reaches the cloud — and with the local model running, it catches the name too. What comes back is the clean copy. The original never leaves the tab."
     },
     {
       "id": "05-tutor",
       "image": "screenshots/05-instant-enhanced.jpg",
-      "text": "Next, tutoring. Instant is quick, Enhanced digs deeper. Both run Private Pass first, so the cloud only gets redacted text, and only when we actually need the depth. Same question, two answers, each with its own source tag. You can check it yourself."
+      "scene": [
+        {
+          "click": "#lab-tab-instant"
+        },
+        {
+          "wait": 400
+        },
+        {
+          "clickText": "Big-O vs Big-Theta"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "clickText": "Answer both ways"
+        },
+        {
+          "waitForText": "ON_DEVICE|IN_CLOUD",
+          "timeout": 120000
+        },
+        {
+          "wait": 1200
+        }
+      ],
+      "text": "Tutoring. Instant for the short answer, Enhanced when you want the long one. Private Pass runs first either way, so the cloud only ever sees redacted text. Here's the same question, twice.",
+      "textOnDevice": "Tutoring. Instant for the short answer, Enhanced when you want the long one. With the local model ready, Instant stays on the device. Enhanced needs the cloud, so Private Pass runs first and only the redacted text goes out."
     },
     {
       "id": "06-curriculum",
       "image": "screenshots/07-curriculum.jpg",
-      "text": "Then curriculum import. Paste a prospectus or upload the PDF, and it pulls out structured courses. The summary tells you where it ran and what Private Pass stripped. Then you look over the rows and edit them before anything saves. It doesn't quietly overwrite your courses."
+      "scene": [
+        {
+          "scrollTo": "#curriculum-heading"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "fill": "#curriculum-text",
+          "value": "CS201 — Data Structures (3 units). Topics: stacks, queues, linked lists, trees, hash tables, graph traversal.\nCS202 — Operating Systems (3 units). Topics: processes, scheduling, memory management, file systems.\nCS203 — Databases (2 units). Topics: relational model, SQL, normalisation, transactions."
+        },
+        {
+          "clickText": "Read curriculum"
+        },
+        {
+          "waitForText": "Extraction summary",
+          "timeout": 120000
+        },
+        {
+          "wait": 1500
+        }
+      ],
+      "text": "Curriculum import. Paste a prospectus or drop in a PDF, and you get structured courses back. Check the rows, fix anything that's off, then save."
     },
     {
       "id": "07-snap",
       "image": "screenshots/06-snap-and-mark.jpg",
-      "text": "Snap-and-Mark. Photo of a past question, answer key, and it marks the working. If it can't do the image on-device, it says it escalated to the cloud. No silent switch."
+      "scene": [
+        {
+          "still": "screenshots/06-snap-and-mark.jpg"
+        }
+      ],
+      "text": "Snap and Mark. Photograph a past question, add your answer key, and it marks the working."
     },
     {
       "id": "08-history",
       "image": "screenshots/10-ai-history.jpg",
-      "text": "Last bit — the account side. Sign in, go to AI Tools, History has everything in one place. Filter by kind, course, source. The important part: signed out, that work just sits on your device. Nothing gets saved to an account until you review it and choose to. Default is private."
+      "scene": [
+        {
+          "still": "screenshots/10-ai-history.jpg"
+        }
+      ],
+      "text": "Sign in and History keeps everything in one place, filtered by kind, course or source. Signed out, it all stays on your device."
     },
     {
       "id": "09-close",
       "image": "screenshots/09-ai-tools.jpg",
-      "text": "So: a social learning app, with AI that tells you what it did. Every judged call runs through Firebase AI Logic. Apache-2.0 at github dot com slash mudiageo slash lerno."
+      "scene": [
+        {
+          "still": "screenshots/09-ai-tools.jpg"
+        }
+      ],
+      "text": "That's Lerno — social learning, with AI that says where it ran. Apache-2.0, on GitHub. Thanks for watching."
     }
   ]
 }

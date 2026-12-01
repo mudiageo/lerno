@@ -1,12 +1,18 @@
 name: Demo video
 
-# Builds the narrated demo video:
-#   narration (ElevenLabs) -> per-block audio
-#   render (ffmpeg)        -> silent picture lock + combined video
-# Artifacts: narration-audio, picture-lock, lerno-demo
+# Builds the demo video end to end, in CI, from nothing but the repo:
 #
-# Requires a repository secret named ELEVENLABS_API_KEY.
-# Never commit the key.
+#   0. probe      — ask Chrome whether Gemini Nano can actually run here
+#   1. narration  — ElevenLabs, one MP3 per block
+#   2. recording  — Playwright drives the live app and records it
+#                   real clicks, real AI output, one continuous take
+#   3. assembly   — ffmpeg lays each line where the recording reached it
+#
+# The narration is chosen from the probe result, not from hope: if Chrome says
+# the model is ready, the on-device lines are used and the video shows it.
+# If it doesn't, the cloud lines are used and the video says so.
+#
+# Requires the repository secret ELEVENLABS_API_KEY.
 
 on:
   workflow_dispatch:
@@ -15,30 +21,89 @@ on:
         description: ElevenLabs voice id
         required: false
         default: 21m00Tcm4TlvDq8ikWAM
-      on_device:
-        description: Use the on-device narration variants (only if the badge really says ready)
+      demo_url:
+        description: Site to record
+        required: false
+        default: https://lerno.mudiageo.tech
+      force_on_device:
+        description: Force the on-device narration even if the probe fails
         type: boolean
         default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: demo-video
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: pnpm
 
-      - name: Check toolchain
+      - name: Free disk space
         run: |
-          node --version
-          ffmpeg -version | head -1
-          ffprobe -version | head -1
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
+                      /usr/local/lib/node_modules /opt/az /usr/lib/jvm 2>/dev/null || true
+          sudo apt-get clean
+          sudo docker image prune -af 2>/dev/null || true
+          df -h /
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install real Chrome
+        run: pnpm --filter web exec playwright install --with-deps chrome
+
+      - name: Restore Chrome profile
+        uses: actions/cache@v4
+        with:
+          path: .chrome-on-device-profile
+          key: chrome-on-device-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            chrome-on-device-${{ runner.os }}-
+
+      - name: Probe on-device model
+        id: probe
+        continue-on-error: true
+        env:
+          DEMO_URL: ${{ inputs.demo_url }}
+          CHROME_PROFILE_DIR: .chrome-on-device-profile
+          PREPARE_WAIT_SECONDS: '900'
+          PLAYWRIGHT_CHANNEL: chrome
+        run: |
+          xvfb-run -a --server-args="-screen 0 1600x1000x24" \
+            node apps/web/scripts/prepare-on-device.mjs
+
+      - name: Decide narration
+        id: decide
+        run: |
+          set -euo pipefail
+          FORCED="${{ inputs.force_on_device }}"
+          VERDICT=$(node -e "
+            try {
+              process.stdout.write(require('./tools/video/out/on-device/report.json').verdict);
+            } catch { process.stdout.write('missing'); }
+          ")
+          echo "verdict=$VERDICT" >> "$GITHUB_OUTPUT"
+          if [ "$FORCED" = "true" ] || [ "$VERDICT" = "ready" ]; then
+            echo "on_device=1" >> "$GITHUB_OUTPUT"
+            echo "Using the on-device narration (probe: $VERDICT)."
+          else
+            echo "on_device=0" >> "$GITHUB_OUTPUT"
+            echo "Using the cloud narration (probe: $VERDICT)."
+          fi
 
       - name: Narration
         env:
@@ -46,11 +111,21 @@ jobs:
         run: |
           set -euo pipefail
           ARGS=(--voice "${{ inputs.voice_id }}")
-          if [ "${{ inputs.on_device }}" = "true" ]; then ARGS+=(--on-device); fi
+          if [ "${{ steps.decide.outputs.on_device }}" = "1" ]; then ARGS+=(--on-device); fi
           node tools/video/tts.mjs "${ARGS[@]}"
 
-      - name: Render
-        run: node tools/video/render.mjs
+      - name: Record
+        env:
+          DEMO_URL: ${{ inputs.demo_url }}
+          DEMO_ON_DEVICE: ${{ steps.decide.outputs.on_device }}
+          CHROME_PROFILE_DIR: .chrome-on-device-profile
+          PLAYWRIGHT_CHANNEL: chrome
+        run: |
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" \
+            node apps/web/scripts/record-demo.mjs
+
+      - name: Assemble
+        run: node tools/video/mux.mjs
 
       - name: Upload narration audio
         uses: actions/upload-artifact@v4
@@ -73,5 +148,22 @@ jobs:
           path: |
             tools/video/out/lerno-demo.mp4
             tools/video/out/captions.srt
+            tools/video/out/marks.json
             tools/video/out/timings.json
           if-no-files-found: error
+
+      - name: Upload probe evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: on-device-probe
+          path: tools/video/out/on-device
+          if-no-files-found: warn
+
+      - name: Keep the raw recording when a step fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-recording
+          path: tools/video/out/raw
+          if-no-files-found: warn

@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+/**
+ * Tries to actually get Gemini Nano running on this machine, using real Chrome
+ * and a persistent profile, then reports what Chrome says.
+ *
+ *   node scripts/prepare-on-device.mjs
+ *
+ * Writes tools/video/out/on-device/report.json plus screenshots of the app
+ * badge and chrome://on-device-internals.
+ *
+ * Nothing is faked: it clicks the product's own "Prepare model" button, which
+ * is a genuine user gesture (Chrome refuses to download the model without one),
+ * then polls the same API the app polls.
+ */
+
+import { chromium } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = resolve(here, '..', '..', '..');
+const outDir = join(repo, 'tools', 'video', 'out', 'on-device');
+await mkdir(outDir, { recursive: true });
+
+const base = process.env.DEMO_URL || 'https://lerno.mudiageo.tech';
+const profileDir = process.env.CHROME_PROFILE_DIR || join(repo, '.chrome-on-device-profile');
+const headless = process.env.HEADLESS === '1';
+const waitSeconds = Number(process.env.PREPARE_WAIT_SECONDS || 900);
+
+const report = {
+  startedAt: new Date().toISOString(),
+  base,
+  profileDir,
+  headless,
+  chromeVersion: null,
+  before: null,
+  after: null,
+  appButton: null,
+  progress: [],
+  internals: null,
+  verdict: 'unknown'
+};
+
+const availability = async (page) =>
+  page
+    .evaluate(async () => {
+      const model = globalThis.LanguageModel;
+      if (!model) return { hasApi: false };
+      const out = { hasApi: true };
+      try {
+        out.availability = await model.availability();
+      } catch (error) {
+        out.availabilityError = String(error);
+      }
+      if (model.params) {
+        try {
+          out.params = await model.params();
+        } catch (error) {
+          out.paramsError = String(error);
+        }
+      }
+      out.deviceMemory = navigator.deviceMemory ?? null;
+      out.hardwareConcurrency = navigator.hardwareConcurrency ?? null;
+      out.userAgent = navigator.userAgent;
+      return out;
+    })
+    .catch((error) => ({ evaluateError: String(error) }));
+
+const browser = await chromium.launchPersistentContext(profileDir, {
+  channel: 'chrome',
+  headless,
+  viewport: { width: 1600, height: 1000 },
+  args: ['--no-first-run', '--no-default-browser-check']
+});
+
+try {
+  const page = await browser.newPage();
+  await page.goto(new URL('/hybrid', base).href, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#lab-tab-revision', { timeout: 60000 });
+  await page.waitForTimeout(2500);
+
+  report.chromeVersion = await page.evaluate(() => navigator.userAgent);
+  report.before = await availability(page);
+  await page.screenshot({ path: join(outDir, '01-badge-before.png') });
+
+  // Chrome requires a user gesture; this is the product's real button.
+  const prepare = page.getByRole('button', { name: /prepare model/i });
+  const visible = await prepare.isVisible().catch(() => false);
+  const enabled = visible ? await prepare.isEnabled().catch(() => false) : false;
+  report.appButton = { visible, enabled };
+
+  if (enabled) {
+    await prepare.click();
+    report.appButton.clicked = true;
+  } else {
+    report.appButton.note = 'Button missing or disabled — the app already knows it cannot run.';
+  }
+
+  // Poll the same API the app polls until it changes state or we give up.
+  const deadline = Date.now() + waitSeconds * 1000;
+  let last = '';
+  while (Date.now() < deadline) {
+    const current = await availability(page);
+    const status = `${current.availability ?? current.availabilityError ?? 'none'}`;
+    if (status !== last) {
+      report.progress.push({ at: new Date().toISOString(), status });
+      console.log(`  availability: ${status}`);
+      last = status;
+    }
+    if (status === 'available') break;
+    await page.waitForTimeout(5000);
+  }
+
+  report.after = await availability(page);
+  await page.screenshot({ path: join(outDir, '02-badge-after.png') });
+
+  // The page that actually knows what Chrome did with the model component.
+  const internals = await browser.newPage();
+  try {
+    await internals.goto('chrome://on-device-internals', { waitUntil: 'domcontentloaded' });
+    await internals.waitForTimeout(2500);
+    await internals.screenshot({ path: join(outDir, '03-on-device-internals.png'), fullPage: true });
+    report.internals = (await internals.innerText('body')).slice(0, 4000);
+  } catch (error) {
+    report.internals = { error: String(error) };
+  }
+
+  const status = report.after?.availability;
+  report.verdict =
+    status === 'available'
+      ? 'ready'
+      : status === 'downloadable' || status === 'downloading'
+        ? 'would-download'
+        : 'blocked';
+} catch (error) {
+  report.error = String(error);
+  report.verdict = 'error';
+} finally {
+  await browser.close();
+}
+
+report.finishedAt = new Date().toISOString();
+await writeFile(join(outDir, 'report.json'), JSON.stringify(report, null, 2));
+
+console.log(`\nVERDICT: ${report.verdict}`);
+console.log(`  before: ${JSON.stringify(report.before?.availability ?? report.before)}`);
+console.log(`  after:  ${JSON.stringify(report.after?.availability ?? report.after)}`);
+console.log(`  report: ${join(outDir, 'report.json')}`);
+
+if (report.internals && typeof report.internals === 'string') {
+  console.log('\n--- chrome://on-device-internals ---');
+  console.log(report.internals.slice(0, 1500));
+}
+
+// Keep the run honest about disk, which Chrome cares about.
+try {
+  console.log('\n--- disk ---');
+  console.log(execFileSync('df', ['-h', '/'], { encoding: 'utf8' }));
+} catch {
+  /* not on Linux */
+}

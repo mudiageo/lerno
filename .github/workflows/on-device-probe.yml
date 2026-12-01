@@ -1,0 +1,108 @@
+name: On-device probe
+
+# One question: can Chrome actually run Gemini Nano on a GitHub runner?
+#
+# It frees disk, installs real Google Chrome (not Chromium), keeps a persistent
+# profile so the model survives between runs, clicks the app's own
+# "Prepare model" button to satisfy Chrome's user-gesture requirement, then
+# screenshots chrome://on-device-internals.
+#
+# Read the "Verdict" line in the job summary. No guessing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      prepare_wait_seconds:
+        description: How long to wait for the model download
+        required: false
+        default: '900'
+      demo_url:
+        description: Site to open
+        required: false
+        default: https://lerno.mudiageo.tech
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      # Chrome wants 22 GB free on the profile volume. Runners ship with a lot
+      # of toolchains this job will never use.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
+                      /usr/local/lib/node_modules /opt/az /usr/lib/jvm 2>/dev/null || true
+          sudo apt-get clean
+          sudo docker image prune -af 2>/dev/null || true
+          df -h /
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install real Chrome
+        run: pnpm --filter web exec playwright install --with-deps chrome
+
+      - name: Restore Chrome profile (so the model is not re-downloaded)
+        uses: actions/cache@v4
+        with:
+          path: .chrome-on-device-profile
+          key: chrome-on-device-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            chrome-on-device-${{ runner.os }}-
+
+      - name: Try to prepare the model
+        env:
+          DEMO_URL: ${{ inputs.demo_url }}
+          PREPARE_WAIT_SECONDS: ${{ inputs.prepare_wait_seconds }}
+          PLAYWRIGHT_CHANNEL: chrome
+        run: |
+          set -euo pipefail
+          xvfb-run -a --server-args="-screen 0 1600x1000x24" \
+            node apps/web/scripts/prepare-on-device.mjs
+
+      - name: Summarise
+        if: always()
+        run: |
+          {
+            echo "## On-device verdict"
+            echo
+            if [ -f tools/video/out/on-device/report.json ]; then
+              node -e "
+                const r = require('./tools/video/out/on-device/report.json');
+                console.log('**' + r.verdict + '**');
+                console.log('');
+                console.log('| check | value |');
+                console.log('| --- | --- |');
+                console.log('| has LanguageModel | ' + (r.before?.hasApi ?? 'no') + ' |');
+                console.log('| before | ' + JSON.stringify(r.before?.availability ?? r.before?.availabilityError ?? null) + ' |');
+                console.log('| after | ' + JSON.stringify(r.after?.availability ?? r.after?.availabilityError ?? null) + ' |');
+                console.log('| hardwareConcurrency | ' + (r.before?.hardwareConcurrency ?? '?') + ' |');
+                console.log('| deviceMemory (GB) | ' + (r.before?.deviceMemory ?? '?') + ' |');
+                console.log('| Prepare model enabled | ' + (r.appButton?.enabled ?? '?') + ' |');
+                console.log('| states seen | ' + (r.progress||[]).map(p => p.status).join(' → ') + ' |');
+              "
+            else
+              echo "No report.json — the probe crashed before it could write one."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload probe evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: on-device-probe
+          path: tools/video/out/on-device
+          if-no-files-found: warn
