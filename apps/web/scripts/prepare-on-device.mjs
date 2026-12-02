@@ -85,35 +85,97 @@ try {
   report.before = await availability(page);
   await page.screenshot({ path: join(outDir, '01-badge-before.png') });
 
-  // Chrome requires a user gesture; this is the product's real button.
+  // availability() does NOT trigger a download. create() does. We start it
+  // from a real user gesture and track downloadprogress, per Chrome docs.
+  await page.evaluate(() => {
+    window.__onDevice = { status: 'idle', progress: null, error: null, answer: null };
+  });
+
   const prepare = page.getByRole('button', { name: /prepare model/i });
   const visible = await prepare.isVisible().catch(() => false);
   const enabled = visible ? await prepare.isEnabled().catch(() => false) : false;
   report.appButton = { visible, enabled };
 
+  // Click the product button for the gesture, then explicitly call create()
+  // so we can observe downloadprogress regardless of the app's internal flow.
   if (enabled) {
     await prepare.click();
     report.appButton.clicked = true;
-  } else {
-    report.appButton.note = 'Button missing or disabled — the app already knows it cannot run.';
   }
 
-  // Poll the same API the app polls until it changes state or we give up.
+  try {
+    await page.evaluate(() => {
+      const S = window.__onDevice;
+      S.status = 'creating';
+      void (async () => {
+        try {
+          const model = globalThis.LanguageModel;
+          if (!model) {
+            S.status = 'no-api';
+            return;
+          }
+          const session = await model.create({
+            monitor(m) {
+              m.addEventListener('downloadprogress', (e) => {
+                S.progress = e.loaded;
+                S.status = 'downloading';
+              });
+            }
+          });
+          S.status = 'ready';
+          try {
+            S.answer = await session.prompt('What are you, in one sentence?');
+          } catch (error) {
+            S.promptError = String(error);
+          }
+          try {
+            session.destroy();
+          } catch {}
+        } catch (error) {
+          S.status = 'error';
+          S.error = String(error);
+        }
+      })();
+    });
+    report.createStarted = true;
+  } catch (error) {
+    report.createStarted = false;
+    report.createError = String(error);
+  }
+
   const deadline = Date.now() + waitSeconds * 1000;
   let last = '';
   while (Date.now() < deadline) {
     const current = await availability(page);
+    const createState = await page
+      .evaluate(() => window.__onDevice)
+      .catch((error) => ({ readError: String(error) }));
     const status = `${current.availability ?? current.availabilityError ?? 'none'}`;
-    if (status !== last) {
-      report.progress.push({ at: new Date().toISOString(), status });
-      console.log(`  availability: ${status}`);
-      last = status;
+    const prog = createState?.progress;
+    const key = `${status}:${createState?.status}:${prog}`;
+    if (key !== last) {
+      report.progress.push({
+        at: new Date().toISOString(),
+        status,
+        create: createState?.status,
+        progress: prog,
+        error: createState?.error ?? null
+      });
+      console.log(
+        `  availability=${status} create=${createState?.status} progress=${prog ?? '-'}`
+      );
+      last = key;
     }
-    if (status === 'available') break;
+    if (status === 'available' && createState?.status === 'ready') break;
+    if (createState?.status === 'error' && status === 'unavailable') {
+      // give it a little more time in case it's a transient throttle, but
+      // keep polling; the error is recorded.
+    }
     await page.waitForTimeout(5000);
   }
 
   report.after = await availability(page);
+  report.createState = await page.evaluate(() => window.__onDevice).catch((e) => ({ readError: String(e) }));
   await page.screenshot({ path: join(outDir, '02-badge-after.png') });
 
   // The page that actually knows what Chrome did with the model component.
