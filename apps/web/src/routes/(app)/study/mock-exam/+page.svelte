@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { getQuizSession } from '../study.remote';
+	import { getQuizSession, recordStudySession } from '../study.remote';
 	import { MockExamSession } from '@lerno/ui/components/study';
 	import { Button } from '@lerno/ui/components/ui/button';
 	import { Skeleton } from '@lerno/ui/components/ui/skeleton';
+	import { toast } from '@lerno/ui/components/ui/sonner';
 	import Zap from '@lucide/svelte/icons/zap';
 	import X from '@lucide/svelte/icons/x';
 	import type { QuestionType } from '@lerno/ui/components/study/mock-exam-session.svelte';
@@ -49,7 +50,7 @@
 	<main class="flex-1 overflow-y-auto p-4 md:p-8">
 		<svelte:boundary>
 			<!-- Re-using getQuizSession for demo, but formatting based on type -->
-			{@const request = await getQuizSession({ courseId: undefined })}
+			{@const request = await getQuizSession({ courseCode: courseCode ?? undefined })}
 
 			<!-- Transform fetched quiz questions to fit the active mock exam format -->
 			{@const questions = request.map((q) => {
@@ -71,9 +72,18 @@
 					{questions}
 					type={mockType}
 					timePerQuestion={formatConfig[mockType].time}
-					onComplete={(score, total) => {
-						console.log(`Mock Exam Finished. Scored ${score}/${total}`);
-						// Command to record scores can go here
+					onComplete={async (score, total) => {
+						try {
+							const res = await recordStudySession({
+								kind: 'mock_exam',
+								courseCode: courseCode ?? undefined,
+								score,
+								total
+							});
+							toast.success(`Mock exam complete! +${res.xpAwarded} XP`);
+						} catch {
+							toast.error('Could not save mock exam score');
+						}
 					}}
 				/>
 			{:else}

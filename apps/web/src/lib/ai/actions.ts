@@ -9,6 +9,7 @@
 import {
   CONTENT_GENERATION_SYSTEM_PROMPT,
   buildFlashcardPrompt,
+  buildQuizPrompt,
   buildTutorUserPrompt,
   TUTOR_SYSTEM_PROMPT,
 } from '@lerno/ai/prompts';
@@ -23,7 +24,13 @@ import {
   type RevisionCard,
   type RevisionPack,
 } from './cache';
-import { generateWithFirebaseAI, isOnDeviceSource, type HybridImage } from './firebase';
+import { extractPdf } from './curriculum';
+import {
+  fileToHybridImage,
+  generateWithFirebaseAI,
+  isOnDeviceSource,
+  type HybridImage,
+} from './firebase';
 import { maskObviousIdentifiers, runPrivatePass, type PrivatePassResult } from './privacy';
 
 const REVISION_PACK_SCHEMA: SchemaRequest = {
@@ -59,11 +66,48 @@ const MARK_SCHEMA: SchemaRequest = {
   required: ['extractedQuestion', 'extractedAnswer', 'verdict', 'feedback'],
 };
 
+const QUIZ_SET_SCHEMA: SchemaRequest = {
+  type: SchemaType.OBJECT,
+  properties: {
+    questions: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          question: { type: SchemaType.STRING },
+          options: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
+          correctIndex: { type: SchemaType.INTEGER },
+          explanation: { type: SchemaType.STRING },
+          difficulty: { type: SchemaType.STRING },
+          topicTags: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
+        },
+        required: ['question', 'options', 'correctIndex', 'explanation'],
+      },
+    },
+  },
+  required: ['questions'],
+};
+
 export interface GenerateRevisionPackInput {
   courseCode: string;
   topic: string;
   notes: string;
   cardCount?: number;
+  images?: HybridImage[];
+}
+
+export interface GeneratedQuizQuestion {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  difficulty: 'easy' | 'medium' | 'hard';
+  topicTags: string[];
+}
+
+export interface GenerateQuizSetResult {
+  questions: GeneratedQuizQuestion[];
+  source: RevisionPack['inferenceSource'];
 }
 
 export interface InstantEnhancedAnswer {
@@ -153,6 +197,7 @@ export async function generateRevisionPack(
     mode: offline ? 'private' : 'hybrid',
     systemInstruction: CONTENT_GENERATION_SYSTEM_PROMPT,
     prompt: `${basePrompt}\n\nReturn exactly ${Math.min(Math.max(input.cardCount ?? 3, 1), 6)} distinct cards as {"cards":[...]}.`,
+    images: input.images,
     responseJsonSchema: REVISION_PACK_SCHEMA,
   });
 
@@ -264,4 +309,121 @@ export async function markPastQuestion(input: {
 
 export function currentDataSaved(): DataSavedStats {
   return recordInference('unknown', 0);
+}
+
+/** Downloads an uploaded course material and extracts text / scanned page images in the browser. */
+export async function extractMaterialSource(input: {
+  downloadUrl: string;
+  materialType: string;
+  title: string;
+  existingText?: string | null;
+}): Promise<{ text: string; images: HybridImage[] }> {
+  if (input.existingText?.trim()) {
+    return { text: input.existingText.trim().slice(0, 40_000), images: [] };
+  }
+  if (!browser) throw new Error('Material extraction runs in the browser.');
+
+  const response = await fetch(input.downloadUrl, { credentials: 'include' });
+  if (!response.ok) {
+    throw new Error(`Could not download material (${response.status}).`);
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+  const blob = await response.blob();
+
+  if (input.materialType === 'pdf' || contentType.includes('pdf')) {
+    const file = new File([blob], `${input.title}.pdf`, { type: 'application/pdf' });
+    const extracted = await extractPdf(file);
+    return { text: extracted.text, images: extracted.images };
+  }
+
+  if (input.materialType === 'image' || contentType.startsWith('image/')) {
+    const mime = contentType.startsWith('image/') ? contentType : 'image/png';
+    const file = new File([blob], `${input.title}.png`, { type: mime });
+    const img = await fileToHybridImage(file);
+    return { text: '', images: [img] };
+  }
+
+  if (contentType.startsWith('text/') || input.materialType === 'note') {
+    const text = (await blob.text()).trim().slice(0, 40_000);
+    return { text, images: [] };
+  }
+
+  throw new Error(
+    `Unsupported material format (${input.materialType}). Upload a PDF, image, or text note to generate questions.`
+  );
+}
+
+/** Generates a set of MCQ or mock-exam questions from course notes or material images. */
+export async function generateQuizSet(input: {
+  courseCode: string;
+  courseTitle?: string;
+  topic: string;
+  notes: string;
+  images?: HybridImage[];
+  count?: number;
+  pastExamStyle?: boolean;
+}): Promise<GenerateQuizSetResult> {
+  const courseCode = input.courseCode.trim().toUpperCase() || 'GENERAL';
+  const topic = input.topic.trim() || 'Key concepts';
+  const count = Math.min(Math.max(input.count ?? 5, 1), 10);
+
+  let safeNotes = input.notes.trim();
+  if (safeNotes) {
+    const pass = await prepareForCloud(safeNotes.slice(0, 8_000));
+    safeNotes = pass.safeText;
+  }
+
+  if (!safeNotes && (!input.images || input.images.length === 0)) {
+    throw new Error('No readable text or images found in this material.');
+  }
+
+  const basePrompt = buildQuizPrompt({
+    courseCode,
+    courseTitle: input.courseTitle || courseCode,
+    topic,
+    masteryScore: 50,
+    context: safeNotes || 'Read the attached course material pages.',
+    pastExamStyle: input.pastExamStyle,
+  });
+
+  const result = await generateWithFirebaseAI({
+    mode: isOffline() ? 'private' : 'hybrid',
+    systemInstruction: CONTENT_GENERATION_SYSTEM_PROMPT,
+    prompt: `${basePrompt}\n\nGenerate ${count} distinct questions grounded strictly in the material. Return JSON as {"questions":[...]}.`,
+    images: input.images,
+    responseJsonSchema: QUIZ_SET_SCHEMA,
+  });
+
+  const rawQuestions = (result.json as { questions?: unknown } | undefined)?.questions;
+  const questions: GeneratedQuizQuestion[] = Array.isArray(rawQuestions)
+    ? rawQuestions
+        .filter((q): q is Record<string, unknown> => !!q && typeof q === 'object')
+        .map((q) => {
+          const options = Array.isArray(q.options)
+            ? q.options.map((o) => String(o ?? '').trim()).filter(Boolean).slice(0, 4)
+            : [];
+          const diff =
+            q.difficulty === 'easy' || q.difficulty === 'hard' ? q.difficulty : 'medium';
+          const rawIdx = typeof q.correctIndex === 'number' ? Math.trunc(q.correctIndex) : 0;
+          return {
+            question: String(q.question ?? '').trim(),
+            options,
+            correctIndex: Math.min(Math.max(rawIdx, 0), Math.max(options.length - 1, 0)),
+            explanation: String(q.explanation ?? '').trim(),
+            difficulty: diff,
+            topicTags: Array.isArray(q.topicTags)
+              ? q.topicTags.filter((t): t is string => typeof t === 'string')
+              : [topic],
+          };
+        })
+        .filter((q) => q.question && q.options.length >= 2)
+    : [];
+
+  if (questions.length === 0) {
+    throw new Error('No quiz questions came back. Try again or use a clearer material.');
+  }
+
+  recordInference(result.inferenceSource, questions.length * 2_400);
+  return { questions, source: result.inferenceSource };
 }

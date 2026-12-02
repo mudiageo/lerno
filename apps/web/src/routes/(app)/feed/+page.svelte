@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { useSession } from '#lib/auth.svelte.js';
 	import { getFeed, createPost, likePost, bookmarkPost, repostPost } from './feed.remote';
+	import { listCourseOptions } from '../../hybrid/hybrid.remote';
 	import { InfiniteFeed, PostComposer } from '@lerno/ui/components/feed';
 	import { Badge } from '@lerno/ui/components/ui/badge';
 	import { Button } from '@lerno/ui/components/ui/button';
@@ -10,22 +12,53 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import TrendingUp from '@lucide/svelte/icons/trending-up';
 	import UserIcon from '@lucide/svelte/icons/users';
+	import BookOpen from '@lucide/svelte/icons/book-open';
 
 	const getSession = useSession();
 	const session = $derived($getSession);
 	const user = $derived(session.data?.user);
 
-	let activeTab = $state('for-you');
+	type FeedTab = 'for-you' | 'following' | 'trending';
+	let activeTab = $state<FeedTab>('for-you');
+	let selectedCourse = $state<string | null>(null);
+	let enrolledCourses = $state<Array<{ code: string; title: string }>>([]);
 	let extraPosts = $state<any[]>([]);
 	let loadingMore = $state(false);
+
+	const feedArgs = $derived({
+		tab: activeTab,
+		courseCode: selectedCourse ?? undefined
+	});
+
+	onMount(async () => {
+		try {
+			enrolledCourses = await listCourseOptions({});
+		} catch {
+			enrolledCourses = [];
+		}
+	});
+
+	function selectTab(tab: FeedTab) {
+		activeTab = tab;
+		selectedCourse = null;
+		extraPosts = [];
+	}
+
+	function selectCourse(code: string) {
+		selectedCourse = selectedCourse === code ? null : code;
+		extraPosts = [];
+	}
 
 	async function loadMore() {
 		if (loadingMore) return;
 		loadingMore = true;
 		try {
-			const current = getFeed({}).current;
-			const lastPost = current?.posts?.at(-1) ?? extraPosts.at(-1);
-			const data = await getFeed({ cursor: lastPost?.createdAt?.toString() });
+			const current = getFeed(feedArgs).current;
+			const lastPost = extraPosts.at(-1) ?? current?.posts?.at(-1);
+			const data = await getFeed({
+				...feedArgs,
+				cursor: lastPost?.createdAt?.toString()
+			});
 			extraPosts = [...extraPosts, ...(data?.posts ?? [])];
 		} finally {
 			loadingMore = false;
@@ -37,6 +70,7 @@
 			id: crypto.randomUUID(),
 			postType: evt.postType,
 			content: evt.content,
+			courseCode: selectedCourse ?? undefined,
 			author: {
 				name: user?.name,
 				username: user?.email?.split('@')[0],
@@ -55,7 +89,7 @@
 				postType: evt.postType as any,
 				content: evt.content
 			}).updates(
-				getFeed({}).withOverride((current) => ({
+				getFeed(feedArgs).withOverride((current) => ({
 					posts: [optimisticPost, ...(current?.posts ?? [])],
 					nextCursor: current?.nextCursor
 				}))
@@ -69,7 +103,7 @@
 	async function handleLike(postId: string, current: boolean) {
 		try {
 			await likePost({ postId }).updates(
-				getFeed({}).withOverride((data) => ({
+				getFeed(feedArgs).withOverride((data) => ({
 					...data,
 					posts: data.posts.map((p) =>
 						p.id === postId
@@ -90,7 +124,7 @@
 	async function handleBookmark(postId: string, current: boolean) {
 		try {
 			await bookmarkPost({ postId }).updates(
-				getFeed({}).withOverride((data) => ({
+				getFeed(feedArgs).withOverride((data) => ({
 					...data,
 					posts: data.posts.map((p) => (p.id === postId ? { ...p, bookmarked: !current } : p))
 				}))
@@ -103,7 +137,7 @@
 	async function handleRepost(postId: string) {
 		try {
 			await repostPost({ postId }).updates(
-				getFeed({}).withOverride((data) => ({
+				getFeed(feedArgs).withOverride((data) => ({
 					...data,
 					posts: data.posts.map((p) =>
 						p.id === postId ? { ...p, repostCount: p.repostCount + 1 } : p
@@ -131,7 +165,10 @@
 				variant="ghost"
 				size="icon"
 				class="size-9 text-brand-500"
-				onclick={() => getFeed({}).refresh()}
+				onclick={() => {
+					extraPosts = [];
+					getFeed(feedArgs).refresh();
+				}}
 			>
 				<Sparkles class="size-4" />
 			</Button>
@@ -140,10 +177,10 @@
 			{#each [{ value: 'for-you', label: 'For You', icon: Sparkles }, { value: 'following', label: 'Following', icon: UserIcon }, { value: 'trending', label: 'Trending', icon: TrendingUp }] as tab}
 				<button
 					class="flex flex-1 items-center justify-center gap-1.5 border-b-2 py-3 text-sm font-medium transition-colors
-                 {activeTab === tab.value
+                 {!selectedCourse && activeTab === tab.value
 						? 'border-brand-500 text-brand-600 dark:text-brand-400'
 						: 'border-transparent text-muted-foreground hover:text-foreground'}"
-					onclick={() => (activeTab = tab.value)}
+					onclick={() => selectTab(tab.value as FeedTab)}
 				>
 					<tab.icon class="hidden size-3.5 sm:block" />
 					{tab.label}
@@ -155,13 +192,41 @@
 				</button>
 			{/each}
 		</div>
+
+		{#if enrolledCourses.length > 0}
+			<div class="scrollbar-hide flex items-center gap-1.5 overflow-x-auto px-3 py-2">
+				<button
+					class="shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors {!selectedCourse
+						? 'bg-brand-500 text-white'
+						: 'bg-muted/60 text-muted-foreground hover:bg-muted'}"
+					onclick={() => {
+						selectedCourse = null;
+						extraPosts = [];
+					}}
+				>
+					All Courses
+				</button>
+				{#each enrolledCourses as course (course.code)}
+					<button
+						class="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors {selectedCourse ===
+						course.code
+							? 'bg-brand-500 text-white'
+							: 'bg-muted/60 text-muted-foreground hover:bg-muted'}"
+						onclick={() => selectCourse(course.code)}
+					>
+						<BookOpen class="size-3" />
+						{course.code}
+					</button>
+				{/each}
+			</div>
+		{/if}
 	</div>
 
 	<PostComposer {user} onPost={handlePost} />
 	<Separator />
 
 	<svelte:boundary>
-		{@const feed = await getFeed({})}
+		{@const feed = await getFeed(feedArgs)}
 		{@const allPosts = [...(feed.posts ?? []), ...extraPosts]}
 
 		<InfiniteFeed
@@ -169,7 +234,11 @@
 			loading={false}
 			{loadingMore}
 			hasMore={!!feed.nextCursor}
+			currentUserId={user?.id}
 			onLoadMore={loadMore}
+			onLike={handleLike}
+			onBookmark={handleBookmark}
+			onRepost={handleRepost}
 		/>
 
 		{#snippet pending()}

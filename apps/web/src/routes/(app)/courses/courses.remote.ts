@@ -525,6 +525,30 @@ export const uploadCourseMaterial = form(
   }
 );
 
+export const markMaterialProcessed = command(
+  v.object({
+    materialId: v.string(),
+    courseCode: v.string(),
+    ocrText: v.optional(v.string()),
+  }),
+  async ({ materialId, courseCode, ocrText }) => {
+    const event = getRequestEvent();
+    const userId = event.locals?.user?.id;
+    if (!userId) throw new Error('Not authenticated');
+
+    await db
+      .update(courseMaterials)
+      .set({
+        processed: true,
+        ...(ocrText ? { ocrText: ocrText.slice(0, 40_000) } : {}),
+      })
+      .where(and(eq(courseMaterials.id, materialId), eq(courseMaterials.userId, userId)));
+
+    await getCourseMaterials({ courseCode }).refresh();
+    return { ok: true };
+  }
+);
+
 // ─── Course leaderboard ───────────────────────────────────────────────────────
 
 export const getCourseLeaderboard = query(

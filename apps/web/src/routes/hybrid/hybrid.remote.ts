@@ -298,3 +298,64 @@ export const getPrivateStudyHistory = query(
     });
   }
 );
+
+const GeneratedQuizSchema = v.object({
+  question: v.pipe(v.string(), v.minLength(3)),
+  options: v.pipe(v.array(v.string()), v.minLength(2)),
+  correctIndex: v.number(),
+  explanation: v.optional(v.string()),
+  difficulty: v.optional(v.picklist(['easy', 'medium', 'hard'])),
+  topicTags: v.optional(v.array(v.string())),
+});
+
+export const saveGeneratedQuizzes = command(
+  v.object({
+    courseCode: v.string(),
+    topic: v.string(),
+    visibility: v.picklist(['private', 'shared']),
+    kind: v.optional(v.picklist(['quiz', 'mock-exam'])),
+    source: v.optional(v.string()),
+    questions: v.array(GeneratedQuizSchema),
+  }),
+  async ({ courseCode, topic, visibility, kind = 'quiz', source = 'unknown', questions }) => {
+    const userId = requireUserId();
+    const courseId = await findCourseId(userId, courseCode);
+    const optionIds = ['a', 'b', 'c', 'd', 'e', 'f'];
+
+    let saved = 0;
+    for (const q of questions) {
+      const cleanOptions = q.options
+        .map((opt, idx) => ({
+          id: optionIds[idx] ?? String(idx + 1),
+          text: opt.trim(),
+        }))
+        .filter((opt) => opt.text.length > 0);
+      if (!q.question.trim() || cleanOptions.length < 2) continue;
+
+      const safeIdx = Math.min(Math.max(Math.trunc(q.correctIndex), 0), cleanOptions.length - 1);
+      const correctOptionId = cleanOptions[safeIdx].id;
+
+      await (db as any).insert(posts).values({
+        authorId: userId,
+        courseId,
+        postType: 'quiz',
+        content: {
+          kind,
+          question: q.question.trim().slice(0, 600),
+          options: cleanOptions,
+          correctOptionId,
+          explanation: q.explanation?.trim().slice(0, 1_000) || '',
+          difficulty: q.difficulty ?? 'medium',
+          source,
+          visibility,
+        },
+        topicTags: q.topicTags?.length ? q.topicTags.slice(0, 5) : [topic.trim().slice(0, 60)],
+        aiGenerated: true,
+        isVisible: visibility === 'shared',
+      });
+      saved += 1;
+    }
+
+    return { saved };
+  }
+);

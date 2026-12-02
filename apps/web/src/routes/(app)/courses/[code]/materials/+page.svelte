@@ -1,6 +1,17 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { getCourseMaterials, uploadCourseMaterial } from '../../courses.remote';
+	import { goto } from '$app/navigation';
+	import {
+		getCourseMaterials,
+		markMaterialProcessed,
+		uploadCourseMaterial
+	} from '../../courses.remote';
+	import {
+		extractMaterialSource,
+		generateQuizSet,
+		generateRevisionPack
+	} from '#lib/ai/actions.js';
+	import { saveGeneratedQuizzes, syncRevisionPacks } from '../../../../hybrid/hybrid.remote';
 	import { Button } from '@lerno/ui/components/ui/button';
 	import { Badge } from '@lerno/ui/components/ui/badge';
 	import { Skeleton } from '@lerno/ui/components/ui/skeleton';
@@ -18,12 +29,115 @@
 	import Brain from '@lucide/svelte/icons/brain';
 	import Plus from '@lucide/svelte/icons/plus';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import BookOpen from '@lucide/svelte/icons/book-open';
+	import Zap from '@lucide/svelte/icons/zap';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 
-	let materials = await getCourseMaterials({ courseCode: page.params.code });
+	let materials = $derived(await getCourseMaterials({ courseCode: page.params.code }));
 
 	let uploadOpen = $state(false);
 	let uploading = $state(false);
 	let dragOver = $state(false);
+
+	type GenerateMode = 'flashcards' | 'quiz' | 'mock-exam';
+	let generateMaterial = $state<(typeof materials)[number] | null>(null);
+	let generateOpen = $state(false);
+	let generateMode = $state<GenerateMode>('flashcards');
+	let generateVisibility = $state<'private' | 'shared'>('private');
+	let generating = $state(false);
+	let generateStage = $state('');
+	let generatedSummary = $state<{ mode: GenerateMode; count: number } | null>(null);
+
+	function openGenerate(material: (typeof materials)[number]) {
+		generateMaterial = material;
+		generateMode = 'flashcards';
+		generateVisibility = 'private';
+		generateStage = '';
+		generatedSummary = null;
+		generateOpen = true;
+	}
+
+	async function runGenerate() {
+		if (!generateMaterial || generating) return;
+		const courseCodeValue = page.params.code;
+		if (!courseCodeValue) return;
+
+		generating = true;
+		generatedSummary = null;
+		try {
+			generateStage = 'Reading uploaded material…';
+			const extracted = await extractMaterialSource({
+				downloadUrl: generateMaterial.url ?? `/api/materials/${generateMaterial.id}/download`,
+				materialType: generateMaterial.type,
+				title: generateMaterial.title,
+				existingText: generateMaterial.ocrText
+			});
+
+			let savedCount = 0;
+			if (generateMode === 'flashcards') {
+				generateStage = 'Generating flashcards with AI…';
+				const pack = await generateRevisionPack({
+					courseCode: courseCodeValue,
+					topic: generateMaterial.title,
+					notes: extracted.text || `Course material: ${generateMaterial.title}`,
+					images: extracted.images,
+					cardCount: 6
+				});
+				generateStage = 'Saving flashcards to your course…';
+				const res = await syncRevisionPacks({
+					visibility: generateVisibility,
+					packs: [
+						{
+							id: pack.id,
+							courseCode: pack.courseCode,
+							topic: pack.topic,
+							cards: pack.cards,
+							source: pack.inferenceSource
+						}
+					]
+				});
+				savedCount = res.synced;
+			} else {
+				const isMock = generateMode === 'mock-exam';
+				generateStage = isMock
+					? 'Generating mock exam questions with AI…'
+					: 'Generating quiz questions with AI…';
+				const quizResult = await generateQuizSet({
+					courseCode: courseCodeValue,
+					topic: generateMaterial.title,
+					notes: extracted.text,
+					images: extracted.images,
+					count: isMock ? 8 : 5,
+					pastExamStyle: isMock
+				});
+				generateStage = 'Saving questions to your course…';
+				const res = await saveGeneratedQuizzes({
+					courseCode: courseCodeValue,
+					topic: generateMaterial.title,
+					visibility: generateVisibility,
+					kind: isMock ? 'mock-exam' : 'quiz',
+					source: quizResult.source,
+					questions: quizResult.questions
+				});
+				savedCount = res.saved;
+			}
+
+			await markMaterialProcessed({
+				materialId: generateMaterial.id,
+				courseCode: courseCodeValue,
+				ocrText: extracted.text || undefined
+			});
+
+			generatedSummary = { mode: generateMode, count: savedCount };
+			toast.success(`Generated ${savedCount} ${generateMode === 'flashcards' ? 'flashcards' : 'questions'}!`);
+		} catch (e: any) {
+			toast.error(e?.message ?? 'Failed to generate study material');
+		} finally {
+			generating = false;
+			generateStage = '';
+		}
+	}
 
 	const { courseCode, title, file } = uploadCourseMaterial.fields;
 
@@ -166,13 +280,23 @@
 							{/if}
 						</div>
 					</div>
-					<div class="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+					<div class="flex items-center gap-1.5">
+						<Button
+							size="sm"
+							variant="outline"
+							class="h-8 gap-1.5 text-xs"
+							onclick={() => openGenerate(material)}
+						>
+							<Sparkles class="size-3.5 text-brand-500" />
+							Generate
+						</Button>
 						{#if material.url || material.storageKey}
 							<a
 								href={material.url ?? `/api/materials/${material.id}/download`}
 								target="_blank"
 								rel="noopener noreferrer"
 								class="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+								aria-label="Download {material.title}"
 							>
 								<Download class="size-4" />
 							</a>
@@ -275,5 +399,140 @@
 				</Button>
 			</div>
 		</form>
+	</Dialog.Content>
+</Dialog.Root>
+
+<!-- Generate Study Material Dialog -->
+<Dialog.Root bind:open={generateOpen}>
+	<Dialog.Content class="max-w-md">
+		<Dialog.Header>
+			<Dialog.Title class="flex items-center gap-2">
+				<Sparkles class="size-4 text-brand-500" />
+				Generate from Material
+			</Dialog.Title>
+			{#if generateMaterial}
+				<Dialog.Description class="truncate text-xs">
+					{generateMaterial.title} ({page.params.code})
+				</Dialog.Description>
+			{/if}
+		</Dialog.Header>
+
+		{#if generatedSummary}
+			<div class="space-y-4 py-2">
+				<div class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
+					<p class="font-semibold text-foreground">
+						Saved {generatedSummary.count}
+						{generatedSummary.mode === 'flashcards' ? 'flashcards' : 'questions'} to {page.params.code}
+					</p>
+					<p class="mt-1 text-xs text-muted-foreground">
+						Ready to practice right now in Study Mode.
+					</p>
+				</div>
+				<div class="flex flex-col gap-2 sm:flex-row">
+					{#if generatedSummary.mode === 'mock-exam'}
+						<Button
+							class="flex-1 gap-1.5"
+							onclick={() => {
+								generateOpen = false;
+								goto(`/study/mock-exam?course=${page.params.code}&type=mcq`);
+							}}
+						>
+							<Zap class="size-4" />
+							Start Mock Exam
+						</Button>
+					{:else}
+						<Button
+							class="flex-1 gap-1.5"
+							onclick={() => {
+								generateOpen = false;
+								goto(`/courses/${page.params.code}/study`);
+							}}
+						>
+							<BookOpen class="size-4" />
+							Open Course Study
+						</Button>
+					{/if}
+					<Button variant="outline" onclick={() => (generatedSummary = null)}>
+						Generate Another
+					</Button>
+				</div>
+			</div>
+		{:else}
+			<div class="space-y-4">
+				<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+					{#each [
+						{ id: 'flashcards', label: 'Flashcards', desc: '6 spaced cards', icon: Brain },
+						{ id: 'quiz', label: 'Quiz', desc: '5 MCQ questions', icon: BookOpen },
+						{ id: 'mock-exam', label: 'Mock Exam', desc: '8 exam-style', icon: Zap }
+					] as opt}
+						<button
+							type="button"
+							class="flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors {generateMode ===
+							opt.id
+								? 'border-brand-500 bg-brand-500/10'
+								: 'border-border hover:bg-accent/50'}"
+							onclick={() => (generateMode = opt.id as GenerateMode)}
+							disabled={generating}
+						>
+							<opt.icon class="size-4 text-brand-500" />
+							<span class="text-xs font-bold text-foreground">{opt.label}</span>
+							<span class="text-[11px] text-muted-foreground">{opt.desc}</span>
+						</button>
+					{/each}
+				</div>
+
+				<div class="flex items-center justify-between rounded-xl border border-border/70 px-3 py-2">
+					<div>
+						<p class="text-xs font-medium text-foreground">Visibility</p>
+						<p class="text-[11px] text-muted-foreground">
+							{generateVisibility === 'private'
+								? 'Private — only visible in your study sessions'
+								: 'Shared — visible to coursemates in feed'}
+						</p>
+					</div>
+					<div class="flex gap-1">
+						<Button
+							type="button"
+							size="sm"
+							variant={generateVisibility === 'private' ? 'default' : 'outline'}
+							class="h-7 px-2.5 text-xs"
+							onclick={() => (generateVisibility = 'private')}
+							disabled={generating}
+						>
+							Private
+						</Button>
+						<Button
+							type="button"
+							size="sm"
+							variant={generateVisibility === 'shared' ? 'default' : 'outline'}
+							class="h-7 px-2.5 text-xs"
+							onclick={() => (generateVisibility = 'shared')}
+							disabled={generating}
+						>
+							Shared
+						</Button>
+					</div>
+				</div>
+
+				<Button
+					type="button"
+					class="w-full gap-2"
+					disabled={generating}
+					onclick={runGenerate}
+				>
+					{#if generating}
+						<LoaderCircle class="size-4 animate-spin" />
+						{generateStage || 'Generating…'}
+					{:else}
+						<Sparkles class="size-4" />
+						Generate {generateMode === 'flashcards'
+							? 'Flashcards'
+							: generateMode === 'quiz'
+								? 'Quiz Questions'
+								: 'Mock Exam'}
+					{/if}
+				</Button>
+			</div>
+		{/if}
 	</Dialog.Content>
 </Dialog.Root>

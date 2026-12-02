@@ -8,13 +8,21 @@
     loading = false,
     loadingMore = false,
     hasMore = false,
+    currentUserId = undefined,
     onLoadMore,
+    onLike,
+    onBookmark,
+    onRepost,
   }: {
     posts?: any[];
     loading?: boolean;
     loadingMore?: boolean;
     hasMore?: boolean;
+    currentUserId?: string;
     onLoadMore?: () => void;
+    onLike?: (id: string, currentlyLiked: boolean) => void;
+    onBookmark?: (id: string, currentlyBookmarked: boolean) => void;
+    onRepost?: (id: string) => void;
   } = $props();
 
   let sentinel = $state<HTMLDivElement | null>(null);
@@ -58,7 +66,14 @@
     </div>
   {:else}
     {#each posts as post, i (post.id)}
-      <PostCard {post} index={i} />
+      <PostCard
+        {post}
+        index={i}
+        {currentUserId}
+        {onLike}
+        {onBookmark}
+        {onRepost}
+      />
     {/each}
 
     <div bind:this={sentinel} class="h-1"></div>

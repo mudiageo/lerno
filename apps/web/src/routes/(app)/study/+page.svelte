@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { getStudyDeck, getQuizSession } from './study.remote';
+	import { getStudyDeck, getQuizSession, recordStudySession } from './study.remote';
 	import { ModeCard, FlashcardDeck, QuizSession, PomodoroTimer } from '@lerno/ui/components/study';
+	import { toast } from '@lerno/ui/components/ui/sonner';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import BrainCircuit from '@lucide/svelte/icons/brain-circuit';
 	import Clock from '@lucide/svelte/icons/clock';
@@ -107,7 +108,7 @@
 					badge="Pro"
 					badgeVariant="default"
 					isPremium={true}
-					onchoose={() => {}}
+					onchoose={() => goto('/study/mock-exam')}
 				>
 					{#snippet icon()}
 						<BarChart3 class="size-6 text-brand-500" />
@@ -200,9 +201,17 @@
 		<FlashcardDeck
 			{cards}
 			deckTitle="Due for Review"
-			onComplete={({ known, unknown }) => {
-				console.log('Flashcard session complete:', { known, unknown });
-				// In a real implementation, we'd call updateMastery here
+			onComplete={async ({ known, unknown }) => {
+				try {
+					const res = await recordStudySession({
+						kind: 'flashcard',
+						score: known,
+						total: known + unknown
+					});
+					toast.success(`Flashcards complete! +${res.xpAwarded} XP`);
+				} catch {
+					toast.error('Could not save flashcard progress');
+				}
 			}}
 		/>
 	{:else}
@@ -237,9 +246,17 @@
 		<QuizSession
 			{questions}
 			timePerQuestion={30}
-			onComplete={(score, total) => {
-				console.log('Quiz complete:', score, '/', total);
-				// In a real implementation, we'd award XP here via command
+			onComplete={async (score, total) => {
+				try {
+					const res = await recordStudySession({
+						kind: 'quiz',
+						score,
+						total
+					});
+					toast.success(`Quiz complete! +${res.xpAwarded} XP`);
+				} catch {
+					toast.error('Could not save quiz score');
+				}
 			}}
 		/>
 	{:else}

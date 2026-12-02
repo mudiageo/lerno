@@ -1,6 +1,6 @@
-import { query, getRequestEvent } from '$app/server';
+import { command, query, getRequestEvent } from '$app/server';
 import { db } from '@lerno/db';
-import { posts, users, userCourses, topicMastery } from '@lerno/db/schema';
+import { posts, users, userCourses, topicMastery, xpEvents } from '@lerno/db/schema';
 import { eq, and, desc, sql, lte, isNull, or } from '@lerno/db/drizzle';
 import * as v from 'valibot';
 
@@ -40,7 +40,7 @@ export const getStudyDeck = query(
       .where(
         and(
           eq(posts.postType as any, 'flashcard'),
-          eq(posts.isVisible as any, true),
+          or(eq(posts.isVisible as any, true), eq(posts.authorId as any, userId)),
           courseId ? eq(posts.courseId as any, courseId) : undefined
         )
       )
@@ -55,11 +55,26 @@ export const getStudyDeck = query(
 );
 
 export const getQuizSession = query(
-  v.object({ courseId: v.optional(v.string()) }),
-  async ({ courseId }) => {
+  v.object({ courseId: v.optional(v.string()), courseCode: v.optional(v.string()) }),
+  async ({ courseId, courseCode }) => {
     const event = getRequestEvent();
     const userId = event.locals?.user?.id;
     if (!userId) throw new Error('Not authenticated');
+
+    let resolvedCourseId = courseId;
+    if (!resolvedCourseId && courseCode) {
+      const [course] = await (db as any)
+        .select({ id: userCourses.id })
+        .from(userCourses)
+        .where(
+          and(
+            eq(userCourses.userId as any, userId),
+            eq(userCourses.code as any, courseCode.trim().toUpperCase())
+          )
+        )
+        .limit(1);
+      resolvedCourseId = course?.id;
+    }
 
     const quizPosts = await (db as any)
       .select({
@@ -76,8 +91,8 @@ export const getQuizSession = query(
       .where(
         and(
           eq(posts.postType as any, 'quiz'),
-          eq(posts.isVisible as any, true),
-          courseId ? eq(posts.courseId as any, courseId) : undefined
+          or(eq(posts.isVisible as any, true), eq(posts.authorId as any, userId)),
+          resolvedCourseId ? eq(posts.courseId as any, resolvedCourseId) : undefined
         )
       )
       .orderBy(sql`RANDOM()`)
@@ -87,5 +102,81 @@ export const getQuizSession = query(
       ...q,
       createdAt: q.createdAt?.toISOString() ?? new Date().toISOString(),
     }));
+  }
+);
+
+export const recordStudySession = command(
+  v.object({
+    kind: v.picklist(['flashcard', 'quiz', 'mock_exam']),
+    courseId: v.optional(v.string()),
+    courseCode: v.optional(v.string()),
+    score: v.number(),
+    total: v.number(),
+  }),
+  async ({ kind, courseId, courseCode, score, total }) => {
+    const event = getRequestEvent();
+    const userId = event.locals?.user?.id;
+    if (!userId) throw new Error('Not authenticated');
+
+    let resolvedCourseId = courseId ?? null;
+    if (!resolvedCourseId && courseCode) {
+      const [course] = await (db as any)
+        .select({ id: userCourses.id })
+        .from(userCourses)
+        .where(
+          and(
+            eq(userCourses.userId as any, userId),
+            eq(userCourses.code as any, courseCode.trim().toUpperCase())
+          )
+        )
+        .limit(1);
+      resolvedCourseId = course?.id ?? null;
+    }
+
+    const safeTotal = Math.max(Math.trunc(total), 1);
+    const safeScore = Math.min(Math.max(Math.trunc(score), 0), safeTotal);
+    const xpMultiplier = kind === 'mock_exam' ? 15 : kind === 'quiz' ? 10 : 5;
+    const xpAwarded = Math.max(safeScore * xpMultiplier, 10);
+
+    await (db as any).insert(xpEvents).values({
+      userId,
+      courseId: resolvedCourseId,
+      eventType: `study_${kind}`,
+      xpAwarded,
+      metadata: { score: safeScore, total: safeTotal },
+    });
+
+    if (resolvedCourseId) {
+      const pct = Math.round((safeScore / safeTotal) * 100);
+      const nextHours = pct >= 70 ? 24 : 4;
+      const nextDue = new Date(Date.now() + nextHours * 3600_000);
+
+      await (db as any)
+        .insert(topicMastery)
+        .values({
+          userId,
+          courseId: resolvedCourseId,
+          topic: 'General',
+          score: pct,
+          attempts: safeTotal,
+          correct: safeScore,
+          fsrsReps: 1,
+          fsrsDue: nextDue,
+          updatedAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: [topicMastery.userId, topicMastery.courseId, topicMastery.topic],
+          set: {
+            attempts: sql`COALESCE(${topicMastery.attempts}, 0) + ${safeTotal}`,
+            correct: sql`COALESCE(${topicMastery.correct}, 0) + ${safeScore}`,
+            score: sql`ROUND((COALESCE(${topicMastery.score}, 50) + ${pct}) / 2.0)`,
+            fsrsReps: sql`COALESCE(${topicMastery.fsrsReps}, 0) + 1`,
+            fsrsDue: nextDue,
+            updatedAt: new Date(),
+          },
+        });
+    }
+
+    return { xpAwarded };
   }
 );

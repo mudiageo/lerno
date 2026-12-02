@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { getStudyDeck, getQuizSession } from '../../../study/study.remote';
+	import { getStudyDeck, getQuizSession, recordStudySession } from '../../../study/study.remote';
 	import { getCourseStats } from '../../courses.remote';
 	import { FlashcardDeck, QuizSession } from '@lerno/ui/components/study';
 	import { Button } from '@lerno/ui/components/ui/button';
+	import { toast } from '@lerno/ui/components/ui/sonner';
 	import Brain from '@lucide/svelte/icons/brain';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import Zap from '@lucide/svelte/icons/zap';
@@ -132,13 +133,26 @@
 				{:then cards}
 					{#if cards.length > 0}
 						<FlashcardDeck
-							flashcards={cards.map((c: any) => ({
+							cards={cards.map((c: any) => ({
 								id: c.id,
 								front: c.content?.front ?? c.content?.body ?? '?',
-								back: c.content?.back ?? c.content?.explanation ?? '',
-								tags: c.topicTags ?? []
+								back: c.content?.back ?? c.content?.explanation ?? ''
 							}))}
-							onComplete={() => (mode = 'select')}
+							deckTitle={`${courseCode} Flashcards`}
+							onComplete={async ({ known, unknown }) => {
+								try {
+									const res = await recordStudySession({
+										kind: 'flashcard',
+										courseId,
+										score: known,
+										total: known + unknown
+									});
+									toast.success(`Session saved! +${res.xpAwarded} XP`);
+								} catch {
+									toast.error('Could not save session');
+								}
+								mode = 'select';
+							}}
 						/>
 					{:else}
 						<div class="flex flex-col items-center gap-3 py-16 text-center">
@@ -184,7 +198,18 @@
 								explanation: q.content?.explanation
 							}))}
 							timePerQuestion={30}
-							onComplete={(score, total) => {
+							onComplete={async (score, total) => {
+								try {
+									const res = await recordStudySession({
+										kind: 'quiz',
+										courseId,
+										score,
+										total
+									});
+									toast.success(`Quiz saved! +${res.xpAwarded} XP`);
+								} catch {
+									toast.error('Could not save quiz score');
+								}
 								setTimeout(() => (mode = 'select'), 3000);
 							}}
 						/>

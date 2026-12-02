@@ -5,6 +5,7 @@ import {
   users,
   userCourses,
   interactions,
+  follows,
   xpEvents,
   topicMastery,
   mutes,
@@ -21,6 +22,7 @@ import * as v from 'valibot';
 const FeedInput = v.object({
   cursor: v.optional(v.string()), // last post createdAt ISO string
   limit: v.optional(v.number()),
+  tab: v.optional(v.picklist(['for-you', 'following', 'trending'])),
   communityId: v.optional(v.string()), // filter by community
   postType: v.optional(v.string()), // 'short', 'quiz', 'video', etc.
   courseCode: v.optional(v.string()), // filter by course code
@@ -120,15 +122,35 @@ export const getFeed = query(FeedInput, async (input) => {
     ];
   }
 
+  let followingIds: string[] | null = null;
+  if (input.tab === 'following') {
+    if (!userId) return { posts: [], nextCursor: null };
+    const followRows = await db
+      .select({ followingId: follows.followingId })
+      .from(follows)
+      .where(eq(follows.followerId, userId));
+    followingIds = followRows.map((f) => f.followingId);
+    if (followingIds.length === 0) return { posts: [], nextCursor: null };
+  }
+
   const whereConditions = and(
     eq(posts.isVisible, true),
     cursorCondition,
     input.communityId ? eq(posts.communityId, input.communityId) : undefined,
     input.postType ? eq(posts.postType, input.postType as any) : undefined,
-    input.courseCode ? eq(userCourses.code, input.courseCode) : undefined,
+    input.courseCode ? eq(userCourses.code, input.courseCode.trim().toUpperCase()) : undefined,
+    followingIds ? inArray(posts.authorId, followingIds) : undefined,
     excludeUserIds.length > 0 ? not(inArray(posts.authorId, excludeUserIds)) : undefined,
     excludePostIds.length > 0 ? not(inArray(posts.id, excludePostIds)) : undefined
   );
+
+  const orderClauses =
+    input.tab === 'trending'
+      ? [
+          desc(sql`${posts.likeCount} + ${posts.repostCount} * 2 + ${posts.replyCount}`),
+          desc(posts.createdAt),
+        ]
+      : [desc(posts.createdAt)];
 
   const feedPosts = await db
     .select({
@@ -155,7 +177,7 @@ export const getFeed = query(FeedInput, async (input) => {
     .leftJoin(users, eq(posts.authorId, users.id))
     .leftJoin(userCourses, eq(posts.courseId, userCourses.id))
     .where(whereConditions)
-    .orderBy(desc(posts.createdAt))
+    .orderBy(...orderClauses)
     .limit(limit + 1); // fetch one extra to detect hasMore
 
   const hasMore = feedPosts.length > limit;
