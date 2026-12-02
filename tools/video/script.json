@@ -2,8 +2,8 @@
   "version": 2,
   "baseUrl": "https://lerno.mudiageo.tech",
   "viewport": {
-    "width": 1600,
-    "height": 900
+    "width": 1920,
+    "height": 1080
   },
   "video": {
     "width": 1920,

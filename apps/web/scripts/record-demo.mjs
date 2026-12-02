@@ -249,6 +249,11 @@ if (appCheckToken) {
 }
 
 const createdAt = Date.now();
+
+// A persistent profile reopens an about:blank tab. Every page in the context
+// is recorded, so close any restored pages before creating the one we use —
+// otherwise the artifact contains an extra blank video.
+for (const restored of context.pages()) await restored.close().catch(() => {});
 const page = await context.newPage();
 
 // A cached profile is useful for the model component, but stale app data would

@@ -9,7 +9,8 @@
  *   --voice <id>     ElevenLabs voice id (default: Rachel)
  *   --model <id>     ElevenLabs model (default: eleven_multilingual_v2)
  *   --on-device      use the on-device narration variants where provided
- *   --dry-run        no API calls; writes timings only
+ *   --dry-run        no API calls; every block is a flat 8s placeholder
+ *   --estimate       no API calls; estimate speech from word count (~150 wpm)
  */
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -32,6 +33,7 @@ const voiceId = flag('voice', '21m00Tcm4TlvDq8ikWAM');
 const modelId = flag('model', 'eleven_multilingual_v2');
 const onDevice = has('on-device');
 const dryRun = has('dry-run');
+const estimate = has('estimate');
 
 const script = JSON.parse(await readFile(join(here, 'script.json'), 'utf8'));
 
@@ -78,7 +80,7 @@ async function synthesise(text, file) {
 
 await mkdir(AUDIO, { recursive: true });
 
-if (!dryRun && !process.env.ELEVENLABS_API_KEY) {
+if (!dryRun && !estimate && !process.env.ELEVENLABS_API_KEY) {
   console.error(
     'ELEVENLABS_API_KEY is missing.\n' +
       'Locally: export it in your shell.\n' +
@@ -99,6 +101,11 @@ for (const block of script.blocks) {
   let duration;
   if (dryRun) {
     duration = 8;
+  } else if (estimate) {
+    // A raw preview without spending ElevenLabs credits. 150 wpm is the pace
+    // the script was written for; the real MP3s replace this in the final run.
+    const words = text.split(/\s+/).filter(Boolean).length;
+    duration = (words / 150) * 60;
   } else {
     console.log(`• ${block.id}`);
     await synthesise(text, file);
@@ -109,7 +116,7 @@ for (const block of script.blocks) {
   timings.push({
     id: block.id,
     text,
-    audio: dryRun ? null : resolve(file).replaceAll('\\', '/'),
+    audio: dryRun || estimate ? null : resolve(file).replaceAll('\\', '/'),
     audioDuration: Number(duration.toFixed(3)),
     start: Number(cursor.toFixed(3)),
     shotDuration: shot,

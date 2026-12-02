@@ -117,8 +117,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ inputs.record_only }}" = "true" ]; then
-            echo "record_only: fixed 8s blocks, no API calls."
-            node tools/video/tts.mjs --dry-run
+            echo "record_only: estimated speech lengths (no API calls)."
+            node tools/video/tts.mjs --estimate
             exit 0
           fi
           ARGS=(--voice "${{ inputs.voice_id }}")
@@ -135,8 +135,11 @@ jobs:
           # scripted browser is not rejected as a bot by reCAPTCHA Enterprise.
           APPCHECK_DEBUG_TOKEN: ${{ secrets.APPCHECK_DEBUG_TOKEN }}
         run: |
-          xvfb-run -a --server-args="-screen 0 1920x1080x24" \
+          xvfb-run -a --server-args="-screen 0 2560x1440x24" \
             node apps/web/scripts/record-demo.mjs
+          if [ "${{ inputs.record_only }}" = "true" ]; then
+            cp "$(ls -t tools/video/out/raw/*.webm | head -1)" tools/video/out/preview.webm
+          fi
 
       - name: Assemble
         if: inputs.record_only != true
@@ -149,6 +152,7 @@ jobs:
           name: raw-recording
           path: |
             tools/video/out/raw
+            tools/video/out/preview.webm
             tools/video/out/marks.json
           if-no-files-found: error
 
