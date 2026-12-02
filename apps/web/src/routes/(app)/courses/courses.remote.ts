@@ -549,6 +549,35 @@ export const markMaterialProcessed = command(
   }
 );
 
+export const deleteCourseMaterial = command(
+  v.object({ materialId: v.string(), courseCode: v.string() }),
+  async ({ materialId, courseCode }) => {
+    const event = getRequestEvent();
+    const userId = event.locals?.user?.id;
+    if (!userId) throw new Error('Not authenticated');
+
+    const [material] = await db
+      .select({ id: courseMaterials.id, storageKey: courseMaterials.storageKey })
+      .from(courseMaterials)
+      .where(and(eq(courseMaterials.id, materialId), eq(courseMaterials.userId, userId)))
+      .limit(1);
+
+    if (!material) throw new Error('Material not found or not owned by you');
+
+    if (material.storageKey) {
+      try {
+        await storage.delete(material.storageKey);
+      } catch {
+        // Ignore storage cleanup errors — row deletion is the source of truth
+      }
+    }
+
+    await db.delete(courseMaterials).where(eq(courseMaterials.id, materialId));
+    await getCourseMaterials({ courseCode }).refresh();
+    return { deleted: true };
+  }
+);
+
 // ─── Course leaderboard ───────────────────────────────────────────────────────
 
 export const getCourseLeaderboard = query(

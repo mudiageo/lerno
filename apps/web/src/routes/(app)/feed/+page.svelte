@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { useSession } from '#lib/auth.svelte.js';
-	import { getFeed, createPost, likePost, bookmarkPost, repostPost } from './feed.remote';
+	import { getFeed, createPost, deletePost, likePost, bookmarkPost, repostPost } from './feed.remote';
 	import { listCourseOptions } from '../../hybrid/hybrid.remote';
 	import { InfiniteFeed, PostComposer } from '@lerno/ui/components/feed';
 	import { Badge } from '@lerno/ui/components/ui/badge';
@@ -149,6 +149,21 @@
 			toast.error('Failed to repost');
 		}
 	}
+
+	async function handleDelete(postId: string) {
+		try {
+			extraPosts = extraPosts.filter((p) => p.id !== postId);
+			await deletePost({ postId }).updates(
+				getFeed(feedArgs).withOverride((data) => ({
+					...data,
+					posts: data.posts.filter((p) => p.id !== postId)
+				}))
+			);
+			toast.success('Post deleted');
+		} catch {
+			toast.error('Failed to delete post');
+		}
+	}
 </script>
 
 <svelte:head>
@@ -239,6 +254,7 @@
 			onLike={handleLike}
 			onBookmark={handleBookmark}
 			onRepost={handleRepost}
+			onDelete={handleDelete}
 		/>
 
 		{#snippet pending()}

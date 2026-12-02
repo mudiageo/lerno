@@ -13,6 +13,7 @@
     onLike,
     onBookmark,
     onRepost,
+    onDelete,
   }: {
     posts?: any[];
     loading?: boolean;
@@ -23,6 +24,7 @@
     onLike?: (id: string, currentlyLiked: boolean) => void;
     onBookmark?: (id: string, currentlyBookmarked: boolean) => void;
     onRepost?: (id: string) => void;
+    onDelete?: (id: string) => void;
   } = $props();
 
   let sentinel = $state<HTMLDivElement | null>(null);
@@ -73,6 +75,7 @@
         {onLike}
         {onBookmark}
         {onRepost}
+        {onDelete}
       />
     {/each}
 

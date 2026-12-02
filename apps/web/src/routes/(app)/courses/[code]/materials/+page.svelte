@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import {
+		deleteCourseMaterial,
 		getCourseMaterials,
 		markMaterialProcessed,
 		uploadCourseMaterial
@@ -19,6 +20,7 @@
 	import { Input } from '@lerno/ui/components/ui/input';
 	import { Label } from '@lerno/ui/components/ui/label';
 	import * as Dialog from '@lerno/ui/components/ui/dialog';
+	import * as AlertDialog from '@lerno/ui/components/ui/alert-dialog';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import FileImage from '@lucide/svelte/icons/file-image';
 	import Film from '@lucide/svelte/icons/film';
@@ -39,6 +41,23 @@
 	let uploadOpen = $state(false);
 	let uploading = $state(false);
 	let dragOver = $state(false);
+	let deletingMaterialId = $state<string | null>(null);
+	let deletingMaterial = $state(false);
+
+	async function handleDeleteMaterial(materialId: string) {
+		const courseCodeValue = page.params.code;
+		if (!courseCodeValue) return;
+		deletingMaterial = true;
+		try {
+			await deleteCourseMaterial({ materialId, courseCode: courseCodeValue });
+			toast.success('Material deleted');
+		} catch (e: any) {
+			toast.error(e?.message ?? 'Failed to delete material');
+		} finally {
+			deletingMaterial = false;
+			deletingMaterialId = null;
+		}
+	}
 
 	type GenerateMode = 'flashcards' | 'quiz' | 'mock-exam';
 	let generateMaterial = $state<(typeof materials)[number] | null>(null);
@@ -301,6 +320,15 @@
 								<Download class="size-4" />
 							</a>
 						{/if}
+						<button
+							type="button"
+							class="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+							title="Delete material"
+							aria-label="Delete {material.title}"
+							onclick={() => (deletingMaterialId = material.id)}
+						>
+							<Trash2 class="size-4" />
+						</button>
 					</div>
 				</div>
 			{/each}
@@ -536,3 +564,30 @@
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>
+
+<!-- Delete Material Confirmation Dialog -->
+<AlertDialog.Root
+	open={!!deletingMaterialId}
+	onOpenChange={(open) => {
+		if (!open) deletingMaterialId = null;
+	}}
+>
+	<AlertDialog.Content class="max-w-sm">
+		<AlertDialog.Header>
+			<AlertDialog.Title>Delete material?</AlertDialog.Title>
+			<AlertDialog.Description>
+				This will permanently delete the material. This action cannot be undone.
+			</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel onclick={() => (deletingMaterialId = null)}>Cancel</AlertDialog.Cancel>
+			<AlertDialog.Action
+				class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+				onclick={() => deletingMaterialId && handleDeleteMaterial(deletingMaterialId)}
+				disabled={deletingMaterial}
+			>
+				{#if deletingMaterial}Deleting…{:else}Delete{/if}
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>
