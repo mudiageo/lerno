@@ -347,7 +347,7 @@
 						</div>
 					{/each}
 				{:else if searchResults.length > 0}
-					{#each searchResults as result (result.code)}
+					{#each searchResults as result (result.id)}
 						<div class="flex items-center justify-between p-3 transition-colors hover:bg-accent/40">
 							<div class="min-w-0">
 								<div class="flex items-center gap-2">

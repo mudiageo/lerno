@@ -204,6 +204,7 @@ export const searchCourseCatalog = query(v.object({ query: v.string() }), async 
   // Query seeded courses (from AI user)
   const results = await db
     .select({
+      id: userCourses.id,
       code: userCourses.code,
       title: userCourses.title,
       description: userCourses.description,
@@ -213,6 +214,7 @@ export const searchCourseCatalog = query(v.object({ query: v.string() }), async 
     .from(userCourses)
     .where(or(ilike(userCourses.code, `%${q}%`), ilike(userCourses.title, `%${q}%`)))
     .groupBy(
+      userCourses.id,
       userCourses.code,
       userCourses.title,
       userCourses.description,
