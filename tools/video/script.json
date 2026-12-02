@@ -275,7 +275,20 @@
       "image": "screenshots/09-ai-tools.jpg",
       "scene": [
         {
-          "still": "screenshots/09-ai-tools.jpg"
+          "goto": "/ai-tools"
+        },
+        {
+          "waitForText": "AI Tools",
+          "timeout": 30000
+        },
+        {
+          "wait": 900
+        },
+        {
+          "scrollBy": 360
+        },
+        {
+          "wait": 900
         }
       ],
       "text": "That's Lerno — social learning, with AI that says where it ran. Apache-2.0, on GitHub. Thanks for watching."

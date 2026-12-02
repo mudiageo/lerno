@@ -47,11 +47,14 @@ page.on('console', (message) => {
   consoleLines.push(text);
   if (/ai:|appcheck|app check|error/i.test(text)) console.log(`  console: ${text.slice(0, 220)}`);
 });
-page.on('response', (response) => {
-  if (response.status() >= 400) {
-    failures.push({ status: response.status(), url: response.url().slice(0, 160) });
-    console.log(`  http ${response.status()}: ${response.url().slice(0, 160)}`);
-  }
+page.on('response', async (response) => {
+  if (response.status() < 400) return;
+  const url = response.url().split('?')[0];
+  const body = await response.text().catch(() => '');
+  failures.push({ status: response.status(), url: url.slice(0, 160) });
+  console.log(
+    `  http ${response.status()}: ${url.slice(0, 160)}${body ? ` — ${body.replace(/\s+/g, ' ').slice(0, 300)}` : ''}`
+  );
 });
 
 await page.goto(new URL('/hybrid', base).href, { waitUntil: 'domcontentloaded' });
@@ -75,11 +78,7 @@ const outcome = await Promise.race([
     .waitForFunction(
       () => {
         const text = document.body.innerText;
-        return (
-          /ON_DEVICE|IN_CLOUD/.test(text) ||
-          /could not|failed|error|try again/i.test(text) ||
-          /No pack generated/i.test(text) === false
-        );
+        return /ON_DEVICE|IN_CLOUD/.test(text) || /could not|failed|error|try again/i.test(text);
       },
       null,
       { timeout: 90000 }
