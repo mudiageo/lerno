@@ -84,7 +84,10 @@ export function parseGoogleDriveFileId(input: string): string | null {
 }
 
 /** Browser-side PDF text extraction. Scanned pages become on-device images. */
-export async function extractPdf(file: File): Promise<PdfExtraction> {
+export async function extractPdf(
+  file: File,
+  options?: { maxPages?: number; maxChars?: number }
+): Promise<PdfExtraction> {
   if (!browser) throw new Error('PDFs are read in the browser only.');
   if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
     throw new Error('Choose a PDF prospectus or curriculum.');
@@ -105,7 +108,9 @@ export async function extractPdf(file: File): Promise<PdfExtraction> {
   try {
     const texts: string[] = [];
     const images: HybridImage[] = [];
-    const pageCount = Math.min(pdfDocument.numPages, 12);
+    const pageLimit = Math.min(Math.max(options?.maxPages ?? 12, 1), 100);
+    const charLimit = Math.min(Math.max(options?.maxChars ?? 40_000, 5_000), 120_000);
+    const pageCount = Math.min(pdfDocument.numPages, pageLimit);
 
     for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
       logStage('pdf:page', { page: pageNumber, of: pageCount });
@@ -142,7 +147,7 @@ export async function extractPdf(file: File): Promise<PdfExtraction> {
     }
 
     const extraction = {
-      text: texts.join('\n\n').slice(0, 40_000),
+      text: texts.join('\n\n').slice(0, charLimit),
       images,
       pageCount: pdfDocument.numPages,
     };

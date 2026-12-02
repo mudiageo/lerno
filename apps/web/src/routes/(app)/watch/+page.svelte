@@ -1,17 +1,54 @@
 <script lang="ts">
-	import { getVideos } from './watch.remote';
+	import { fetchYouTubeForCourses, getVideos } from './watch.remote';
 	import * as Card from '@lerno/ui/components/ui/card';
 	import { Badge } from '@lerno/ui/components/ui/badge';
 	import { Button } from '@lerno/ui/components/ui/button';
+	import { Input } from '@lerno/ui/components/ui/input';
+	import { toast } from '@lerno/ui/components/ui/sonner';
 	import Play from '@lucide/svelte/icons/play';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Eye from '@lucide/svelte/icons/eye';
 	import Search from '@lucide/svelte/icons/search';
 	import Tv from '@lucide/svelte/icons/tv';
 	import Zap from '@lucide/svelte/icons/zap';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 
-	// Top-level await for videos
-	const videos = await getVideos({});
+	let videos = $state(await getVideos({}));
+	let searchOpen = $state(false);
+	let searchQuery = $state('');
+	let selectedCategory = $state('All');
+	let fetchingYouTube = $state(false);
+
+	const filteredVideos = $derived(
+		videos.filter((v: any) => {
+			const matchesCat =
+				selectedCategory === 'All' ||
+				String(v.courseCode ?? '').toUpperCase() === selectedCategory.toUpperCase() ||
+				String(v.content?.title ?? '')
+					.toLowerCase()
+					.includes(selectedCategory.toLowerCase());
+			const q = searchQuery.trim().toLowerCase();
+			const matchesQuery =
+				!q ||
+				String(v.content?.title ?? '').toLowerCase().includes(q) ||
+				String(v.content?.body ?? '').toLowerCase().includes(q) ||
+				String(v.courseCode ?? '').toLowerCase().includes(q);
+			return matchesCat && matchesQuery;
+		})
+	);
+
+	async function handleFetchYouTube() {
+		fetchingYouTube = true;
+		try {
+			const res = await fetchYouTubeForCourses({});
+			videos = await getVideos({}).refresh();
+			toast.success(`Fetched ${res.added} YouTube videos for your courses`);
+		} catch (e: any) {
+			toast.error(e?.message ?? 'Could not fetch YouTube videos');
+		} finally {
+			fetchingYouTube = false;
+		}
+	}
 </script>
 
 <svelte:head>
@@ -32,6 +69,16 @@
 		</h1>
 		<div class="flex items-center gap-2">
 			<Button
+				variant="outline"
+				size="sm"
+				class="gap-1.5 text-xs"
+				disabled={fetchingYouTube}
+				onclick={handleFetchYouTube}
+			>
+				<RefreshCw class="size-3.5 {fetchingYouTube ? 'animate-spin' : ''}" />
+				{fetchingYouTube ? 'Fetching…' : 'Fetch YouTube'}
+			</Button>
+			<Button
 				href="/watch/upload"
 				variant="default"
 				size="sm"
@@ -39,9 +86,23 @@
 			>
 				Upload
 			</Button>
-			<Button variant="ghost" size="icon" class="size-9"><Search class="size-4" /></Button>
+			<Button
+				variant="ghost"
+				size="icon"
+				class="size-9"
+				onclick={() => (searchOpen = !searchOpen)}
+				aria-label="Search videos"
+			>
+				<Search class="size-4" />
+			</Button>
 		</div>
 	</div>
+
+	{#if searchOpen}
+		<div class="border-b border-border bg-background px-4 py-2.5">
+			<Input placeholder="Search videos by title or course…" bind:value={searchQuery} />
+		</div>
+	{/if}
 
 	<svelte:boundary>
 		<div class="space-y-6 p-4">
@@ -73,41 +134,37 @@
 
 			<!-- Categories -->
 			<div class="scrollbar-none flex gap-2 overflow-x-auto pb-2">
-				<Button
-					variant="secondary"
-					size="sm"
-					class="rounded-full border-0 bg-brand-50 text-brand-700 hover:bg-brand-100">All</Button
-				>
-				<Button
-					variant="ghost"
-					size="sm"
-					class="rounded-full text-muted-foreground hover:text-foreground">Mathematics</Button
-				>
-				<Button
-					variant="ghost"
-					size="sm"
-					class="rounded-full text-muted-foreground hover:text-foreground">Biology</Button
-				>
-				<Button
-					variant="ghost"
-					size="sm"
-					class="rounded-full text-muted-foreground hover:text-foreground">Physics</Button
-				>
-				<Button
-					variant="ghost"
-					size="sm"
-					class="rounded-full text-muted-foreground hover:text-foreground">Chemistry</Button
-				>
+				{#each ['All', 'Mathematics', 'Biology', 'Physics', 'Chemistry'] as cat}
+					<Button
+						variant={selectedCategory === cat ? 'secondary' : 'ghost'}
+						size="sm"
+						class="rounded-full {selectedCategory === cat
+							? 'border-0 bg-brand-50 text-brand-700 hover:bg-brand-100'
+							: 'text-muted-foreground hover:text-foreground'}"
+						onclick={() => (selectedCategory = cat)}
+					>
+						{cat}
+					</Button>
+				{/each}
 			</div>
 
 			<!-- Video Grid -->
 			<div class="grid grid-cols-1 gap-6">
-				{#each videos as video (video.id)}
+				{#each filteredVideos as video (video.id)}
 					<div class="group space-y-3">
 						<div
 							class="relative aspect-video overflow-hidden rounded-2xl border border-border/50 bg-black transition-all group-hover:shadow-xl group-hover:shadow-brand-500/10"
 						>
-							{#if video.content.videoUrl}
+							{#if video.content?.videoId}
+								<iframe
+									class="h-full w-full"
+									src="https://www.youtube.com/embed/{video.content.videoId}"
+									title={video.content.title ?? 'Course video'}
+									allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+									allowfullscreen
+									frameborder="0"
+								></iframe>
+							{:else if video.content?.videoUrl}
 								<video
 									src={video.content.videoUrl}
 									poster={video.content.thumbnailUrl}

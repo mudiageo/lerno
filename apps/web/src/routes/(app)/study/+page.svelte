@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { getStudyDeck, getQuizSession, recordStudySession } from './study.remote';
+	import {
+		getStudyDeck,
+		getQuizSession,
+		getStudyHistory,
+		recordStudySession
+	} from './study.remote';
+	import { Badge } from '@lerno/ui/components/ui/badge';
 	import { ModeCard, FlashcardDeck, QuizSession, PomodoroTimer } from '@lerno/ui/components/study';
 	import { toast } from '@lerno/ui/components/ui/sonner';
 	import BookOpen from '@lucide/svelte/icons/book-open';
@@ -139,6 +145,56 @@
 					{/snippet}
 				</ModeCard>
 			</div>
+
+			<svelte:boundary>
+				{@const recentHistory = await getStudyHistory({ limit: 8 })}
+				{#if recentHistory.length > 0}
+					<section class="mt-8 space-y-3">
+						<div class="flex items-center justify-between">
+							<h2 class="flex items-center gap-2 text-sm font-bold text-foreground">
+								<History class="size-4 text-brand-500" />
+								Recent Exam & Study History
+							</h2>
+							<span class="text-xs text-muted-foreground">{recentHistory.length} recent</span>
+						</div>
+						<div class="space-y-2">
+							{#each recentHistory as item (item.id)}
+								<div
+									class="flex items-center justify-between rounded-xl border border-border/70 bg-card px-3.5 py-2.5"
+								>
+									<div class="min-w-0">
+										<div class="flex items-center gap-2">
+											<span class="text-xs font-bold text-foreground">
+												{item.kind === 'mock_exam'
+													? 'Mock Exam'
+													: item.kind === 'quiz'
+														? 'Quiz'
+														: 'Flashcards'}
+											</span>
+											{#if item.courseCode}
+												<Badge variant="outline" class="h-4 px-1.5 text-[10px]">
+													{item.courseCode}
+												</Badge>
+											{/if}
+										</div>
+										<p class="mt-0.5 text-[11px] text-muted-foreground">
+											{new Date(item.createdAt).toLocaleString()}
+										</p>
+									</div>
+									<div class="text-right">
+										<p class="text-sm font-bold text-foreground tabular-nums">
+											{item.score}/{item.total} ({item.pct}%)
+										</p>
+										<p class="text-[11px] font-medium text-amber-500">+{item.xpAwarded} XP</p>
+									</div>
+								</div>
+							{/each}
+						</div>
+					</section>
+				{/if}
+				{#snippet pending()}{/snippet}
+				{#snippet failed()}{/snippet}
+			</svelte:boundary>
 		{:else if activeView === 'flashcards'}
 			<svelte:boundary>
 				{@render FlashcardContent()}

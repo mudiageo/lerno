@@ -333,7 +333,7 @@ export async function extractMaterialSource(input: {
 
   if (input.materialType === 'pdf' || contentType.includes('pdf')) {
     const file = new File([blob], `${input.title}.pdf`, { type: 'application/pdf' });
-    const extracted = await extractPdf(file);
+    const extracted = await extractPdf(file, { maxPages: 60, maxChars: 100_000 });
     return { text: extracted.text, images: extracted.images };
   }
 
@@ -354,6 +354,17 @@ export async function extractMaterialSource(input: {
   );
 }
 
+function splitMaterialChunks(text: string, chunkSize = 8_000, maxChunks = 6): string[] {
+  const clean = text.trim();
+  if (!clean) return [];
+  if (clean.length <= chunkSize) return [clean];
+  const chunks: string[] = [];
+  for (let i = 0; i < clean.length && chunks.length < maxChunks; i += chunkSize) {
+    chunks.push(clean.slice(i, i + chunkSize));
+  }
+  return chunks;
+}
+
 /** Generates a set of MCQ or mock-exam questions from course notes or material images. */
 export async function generateQuizSet(input: {
   courseCode: string;
@@ -366,11 +377,11 @@ export async function generateQuizSet(input: {
 }): Promise<GenerateQuizSetResult> {
   const courseCode = input.courseCode.trim().toUpperCase() || 'GENERAL';
   const topic = input.topic.trim() || 'Key concepts';
-  const count = Math.min(Math.max(input.count ?? 5, 1), 10);
+  const targetCount = Math.min(Math.max(Math.trunc(input.count ?? 10), 1), 50);
 
   let safeNotes = input.notes.trim();
   if (safeNotes) {
-    const pass = await prepareForCloud(safeNotes.slice(0, 8_000));
+    const pass = await prepareForCloud(safeNotes.slice(0, 60_000));
     safeNotes = pass.safeText;
   }
 
@@ -378,52 +389,74 @@ export async function generateQuizSet(input: {
     throw new Error('No readable text or images found in this material.');
   }
 
-  const basePrompt = buildQuizPrompt({
-    courseCode,
-    courseTitle: input.courseTitle || courseCode,
-    topic,
-    masteryScore: 50,
-    context: safeNotes || 'Read the attached course material pages.',
-    pastExamStyle: input.pastExamStyle,
-  });
+  const textChunks = safeNotes
+    ? splitMaterialChunks(safeNotes, 8_000, 6)
+    : ['Read the attached course material pages.'];
+  const batchCount = Math.max(textChunks.length, Math.ceil(targetCount / 10));
+  const questionsPerBatch = Math.min(Math.ceil(targetCount / batchCount), 10);
 
-  const result = await generateWithFirebaseAI({
-    mode: isOffline() ? 'private' : 'hybrid',
-    systemInstruction: CONTENT_GENERATION_SYSTEM_PROMPT,
-    prompt: `${basePrompt}\n\nGenerate ${count} distinct questions grounded strictly in the material. Return JSON as {"questions":[...]}.`,
-    images: input.images,
-    responseJsonSchema: QUIZ_SET_SCHEMA,
-  });
+  const collected: GeneratedQuizQuestion[] = [];
+  const seenQuestions = new Set<string>();
+  let lastSource: RevisionPack['inferenceSource'] = 'unknown';
 
-  const rawQuestions = (result.json as { questions?: unknown } | undefined)?.questions;
-  const questions: GeneratedQuizQuestion[] = Array.isArray(rawQuestions)
-    ? rawQuestions
-        .filter((q): q is Record<string, unknown> => !!q && typeof q === 'object')
-        .map((q) => {
-          const options = Array.isArray(q.options)
-            ? q.options.map((o) => String(o ?? '').trim()).filter(Boolean).slice(0, 4)
-            : [];
-          const diff =
-            q.difficulty === 'easy' || q.difficulty === 'hard' ? q.difficulty : 'medium';
-          const rawIdx = typeof q.correctIndex === 'number' ? Math.trunc(q.correctIndex) : 0;
-          return {
-            question: String(q.question ?? '').trim(),
-            options,
-            correctIndex: Math.min(Math.max(rawIdx, 0), Math.max(options.length - 1, 0)),
-            explanation: String(q.explanation ?? '').trim(),
-            difficulty: diff,
-            topicTags: Array.isArray(q.topicTags)
-              ? q.topicTags.filter((t): t is string => typeof t === 'string')
-              : [topic],
-          };
-        })
-        .filter((q) => q.question && q.options.length >= 2)
-    : [];
+  for (let i = 0; i < batchCount && collected.length < targetCount; i += 1) {
+    const chunk = textChunks[i % textChunks.length];
+    const remaining = targetCount - collected.length;
+    const askCount = Math.min(questionsPerBatch, remaining);
 
-  if (questions.length === 0) {
+    const basePrompt = buildQuizPrompt({
+      courseCode,
+      courseTitle: input.courseTitle || courseCode,
+      topic,
+      masteryScore: 50,
+      context: chunk,
+      pastExamStyle: input.pastExamStyle,
+    });
+
+    const result = await generateWithFirebaseAI({
+      mode: isOffline() ? 'private' : 'hybrid',
+      systemInstruction: CONTENT_GENERATION_SYSTEM_PROMPT,
+      prompt: `${basePrompt}\n\nGenerate ${askCount} distinct questions grounded strictly in this section (part ${i + 1} of ${batchCount}). Return JSON as {"questions":[...]}.`,
+      images: i === 0 ? input.images : undefined,
+      responseJsonSchema: QUIZ_SET_SCHEMA,
+    });
+
+    lastSource = result.inferenceSource;
+    const rawQuestions = (result.json as { questions?: unknown } | undefined)?.questions;
+    if (!Array.isArray(rawQuestions)) continue;
+
+    for (const item of rawQuestions) {
+      if (!item || typeof item !== 'object') continue;
+      const q = item as Record<string, unknown>;
+      const questionText = String(q.question ?? '').trim();
+      const dedupeKey = questionText.toLowerCase();
+      if (!questionText || seenQuestions.has(dedupeKey)) continue;
+
+      const options = Array.isArray(q.options)
+        ? q.options.map((o) => String(o ?? '').trim()).filter(Boolean).slice(0, 4)
+        : [];
+      if (options.length < 2) continue;
+
+      const diff = q.difficulty === 'easy' || q.difficulty === 'hard' ? q.difficulty : 'medium';
+      const rawIdx = typeof q.correctIndex === 'number' ? Math.trunc(q.correctIndex) : 0;
+      seenQuestions.add(dedupeKey);
+      collected.push({
+        question: questionText,
+        options,
+        correctIndex: Math.min(Math.max(rawIdx, 0), options.length - 1),
+        explanation: String(q.explanation ?? '').trim(),
+        difficulty: diff,
+        topicTags: Array.isArray(q.topicTags)
+          ? q.topicTags.filter((t): t is string => typeof t === 'string')
+          : [topic],
+      });
+    }
+  }
+
+  if (collected.length === 0) {
     throw new Error('No quiz questions came back. Try again or use a clearer material.');
   }
 
-  recordInference(result.inferenceSource, questions.length * 2_400);
-  return { questions, source: result.inferenceSource };
+  recordInference(lastSource, collected.length * 2_400);
+  return { questions: collected.slice(0, targetCount), source: lastSource };
 }

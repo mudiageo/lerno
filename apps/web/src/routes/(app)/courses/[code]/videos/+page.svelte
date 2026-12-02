@@ -1,22 +1,41 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { getCourseVideos } from '../../courses.remote';
+	import { fetchYouTubeForCourses } from '../../../watch/watch.remote';
 	import { Button } from '@lerno/ui/components/ui/button';
 	import { Badge } from '@lerno/ui/components/ui/badge';
 	import { Skeleton } from '@lerno/ui/components/ui/skeleton';
+	import { toast } from '@lerno/ui/components/ui/sonner';
 	import Video from '@lucide/svelte/icons/video';
 	import Youtube from '@lucide/svelte/icons/youtube';
 	import Play from '@lucide/svelte/icons/play';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Eye from '@lucide/svelte/icons/eye';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 
 	const courseCode = page.params.code;
-	const { youtube, uploaded } = await getCourseVideos({ courseCode });
+	let videoData = $state(await getCourseVideos({ courseCode }));
+	const youtube = $derived(videoData.youtube);
+	const uploaded = $derived(videoData.uploaded);
 
 	type Filter = 'all' | 'youtube' | 'uploaded' | 'ai';
 	let filter = $state<Filter>('all');
 	let activeVideo = $state<any>(null);
+	let fetchingYouTube = $state(false);
+
+	async function handleFetchYouTube() {
+		fetchingYouTube = true;
+		try {
+			const res = await fetchYouTubeForCourses({ courseCode });
+			videoData = await getCourseVideos({ courseCode }).refresh();
+			toast.success(`Fetched ${res.added} YouTube videos for ${courseCode}`);
+		} catch (e: any) {
+			toast.error(e?.message ?? 'Could not fetch YouTube videos');
+		} finally {
+			fetchingYouTube = false;
+		}
+	}
 
 	function formatDuration(secs: number) {
 		if (!secs) return '';
@@ -35,7 +54,7 @@
 		...youtube.map((v: any) => ({ ...v, source: 'youtube' })),
 		...uploaded.map((v: any) => ({
 			...v,
-			source: uploaded.find((u: any) => u.aiGenerated) ? 'ai' : 'uploaded'
+			source: v.aiGenerated ? 'ai' : 'uploaded'
 		}))
 	]);
 
@@ -52,16 +71,28 @@
 
 <div class="space-y-4 py-4">
 	<!-- Filter tabs -->
-	<div class="scrollbar-hide flex gap-1 overflow-x-auto px-4">
-		{#each [['all', 'All'], ['youtube', 'YouTube'], ['uploaded', 'Uploaded'], ['ai', 'AI Generated']] as [val, label]}
-			<button
-				class="rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors
+	<div class="flex items-center justify-between gap-2 px-4">
+		<div class="scrollbar-hide flex gap-1 overflow-x-auto">
+			{#each [['all', 'All'], ['youtube', 'YouTube'], ['uploaded', 'Uploaded'], ['ai', 'AI Generated']] as [val, label]}
+				<button
+					class="rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors
                {filter === val
-					? 'bg-brand-500 text-white'
-					: 'bg-muted/60 text-muted-foreground hover:bg-muted'}"
-				onclick={() => (filter = val as Filter)}>{label}</button
-			>
-		{/each}
+						? 'bg-brand-500 text-white'
+						: 'bg-muted/60 text-muted-foreground hover:bg-muted'}"
+					onclick={() => (filter = val as Filter)}>{label}</button
+				>
+			{/each}
+		</div>
+		<Button
+			size="sm"
+			variant="outline"
+			class="h-7 shrink-0 gap-1.5 text-xs"
+			disabled={fetchingYouTube}
+			onclick={handleFetchYouTube}
+		>
+			<RefreshCw class="size-3 {fetchingYouTube ? 'animate-spin' : ''}" />
+			{fetchingYouTube ? 'Fetching…' : 'Fetch YouTube'}
+		</Button>
 	</div>
 
 	<!-- Inline player -->
@@ -80,7 +111,7 @@
 					class="h-full w-full object-contain"
 					controls
 					autoplay
-					src={activeVideo.content?.url ?? activeVideo.url}
+					src={activeVideo.content?.videoUrl ?? activeVideo.content?.url ?? activeVideo.url}
 				>
 					<track kind="captions" />
 				</video>

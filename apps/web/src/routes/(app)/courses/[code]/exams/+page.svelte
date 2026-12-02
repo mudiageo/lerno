@@ -6,6 +6,8 @@
 		deleteExamDate,
 		getCourseStats
 	} from '../../courses.remote';
+	import { getStudyHistory } from '../../../study/study.remote';
+	import History from '@lucide/svelte/icons/history';
 	import { Button } from '@lerno/ui/components/ui/button';
 	import { Badge } from '@lerno/ui/components/ui/badge';
 	import { Input } from '@lerno/ui/components/ui/input';
@@ -265,6 +267,49 @@
 			{/each}
 		</section>
 	{/if}
+
+	<!-- Completed Mock Exam & Quiz History -->
+	<svelte:boundary>
+		{@const history = await getStudyHistory({ courseCode, limit: 15 })}
+		{#if history.length > 0}
+			<section class="space-y-2">
+				<p
+					class="flex items-center gap-1.5 text-xs font-bold tracking-widest text-muted-foreground uppercase"
+				>
+					<History class="size-3.5" />
+					Completed Exam & Quiz History
+				</p>
+				<div class="space-y-2">
+					{#each history as item (item.id)}
+						<div
+							class="flex items-center justify-between rounded-xl border border-border/70 bg-card px-3.5 py-2.5"
+						>
+							<div>
+								<p class="text-sm font-semibold text-foreground">
+									{item.kind === 'mock_exam'
+										? 'Mock Exam'
+										: item.kind === 'quiz'
+											? 'Quiz Session'
+											: 'Flashcard Session'}
+								</p>
+								<p class="text-[11px] text-muted-foreground">
+									{formatDate(item.createdAt)} · {formatTime(item.createdAt)}
+								</p>
+							</div>
+							<div class="text-right">
+								<p class="text-sm font-bold text-foreground tabular-nums">
+									{item.score}/{item.total} ({item.pct}%)
+								</p>
+								<p class="text-[11px] font-medium text-amber-500">+{item.xpAwarded} XP</p>
+							</div>
+						</div>
+					{/each}
+				</div>
+			</section>
+		{/if}
+		{#snippet pending()}{/snippet}
+		{#snippet failed()}{/snippet}
+	</svelte:boundary>
 </div>
 
 <!-- Add Exam Dialog -->

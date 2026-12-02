@@ -1,6 +1,6 @@
 import { query, command, form, getRequestEvent } from '$app/server';
 import { db } from '@lerno/db';
-import { posts, users, userCourses } from '@lerno/db/schema';
+import { posts, users, userCourses, youtubeCache } from '@lerno/db/schema';
 import { eq, desc, and } from '@lerno/db/drizzle';
 import * as v from 'valibot';
 import { storage } from '@lerno/storage';
@@ -102,6 +102,7 @@ export const uploadVideo = form(
         authorId: userId,
         courseId: courseId ?? null,
         postType,
+        isVisible: true,
         content: {
           title,
           body: description ?? '',
@@ -117,5 +118,100 @@ export const uploadVideo = form(
     } else {
       redirect(303, '/watch');
     }
+  }
+);
+
+export const fetchYouTubeForCourses = command(
+  v.object({ courseCode: v.optional(v.string()) }),
+  async ({ courseCode }) => {
+    const event = getRequestEvent();
+    const userId = event.locals?.user?.id;
+    if (!userId) throw new Error('Not authenticated');
+
+    const apiKey = process.env.YOUTUBE_API_KEY;
+    if (!apiKey) {
+      throw new Error('YOUTUBE_API_KEY is not configured in the environment.');
+    }
+
+    const targetCourses = courseCode
+      ? await db
+          .select({ id: userCourses.id, code: userCourses.code, title: userCourses.title })
+          .from(userCourses)
+          .where(
+            and(
+              eq(userCourses.userId, userId),
+              eq(userCourses.code, courseCode.trim().toUpperCase())
+            )
+          )
+          .limit(1)
+      : await db
+          .select({ id: userCourses.id, code: userCourses.code, title: userCourses.title })
+          .from(userCourses)
+          .where(and(eq(userCourses.userId, userId), eq(userCourses.active, true)))
+          .limit(3);
+
+    if (targetCourses.length === 0) {
+      throw new Error('No enrolled courses found to fetch videos for.');
+    }
+
+    let added = 0;
+    for (const course of targetCourses) {
+      const q = `${course.code} ${course.title ?? ''} lecture tutorial`.trim();
+      const url = new URL('https://www.googleapis.com/youtube/v3/search');
+      url.searchParams.set('part', 'snippet');
+      url.searchParams.set('q', q);
+      url.searchParams.set('type', 'video');
+      url.searchParams.set('videoEmbeddable', 'true');
+      url.searchParams.set('maxResults', '6');
+      url.searchParams.set('key', apiKey);
+
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const data = (await res.json()) as { items?: any[] };
+      const results = (data.items ?? [])
+        .filter((item) => item?.id?.videoId)
+        .map((item) => ({
+          videoId: String(item.id.videoId),
+          title: String(item.snippet?.title ?? ''),
+          description: String(item.snippet?.description ?? ''),
+          thumbnailUrl:
+            item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.default?.url || '',
+          channelTitle: String(item.snippet?.channelTitle ?? ''),
+          publishedAt: String(item.snippet?.publishedAt ?? new Date().toISOString()),
+        }));
+
+      if (results.length === 0) continue;
+
+      const cacheKey = `yt:${course.code}:${new Date().toISOString().slice(0, 10)}`;
+      await db
+        .insert(youtubeCache)
+        .values({ cacheKey, results })
+        .onConflictDoUpdate({
+          target: youtubeCache.cacheKey,
+          set: { results, createdAt: new Date() },
+        });
+
+      for (const vid of results.slice(0, 4)) {
+        await (db as any).insert(posts).values({
+          authorId: userId,
+          courseId: course.id,
+          postType: 'video',
+          isVisible: true,
+          aiGenerated: false,
+          content: {
+            title: vid.title,
+            body: vid.description.slice(0, 300),
+            videoId: vid.videoId,
+            videoUrl: `https://www.youtube.com/watch?v=${vid.videoId}`,
+            thumbnailUrl: vid.thumbnailUrl,
+            channelName: vid.channelTitle,
+          },
+        });
+        added += 1;
+      }
+    }
+
+    await getVideos({}).refresh();
+    return { added };
   }
 );

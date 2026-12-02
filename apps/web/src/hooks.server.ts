@@ -9,6 +9,26 @@ const betterAuthHandle: Handle = async ({ event, resolve }) => {
   return svelteKitHandler({ event, resolve, auth, building });
 };
 
+let embeddedJobsAttempted = false;
+
+async function ensureEmbeddedJobsStarted() {
+  if (embeddedJobsAttempted || building) return;
+  if (process.env.ENABLE_EMBEDDED_JOBS !== 'true' || !process.env.DATABASE_URL) return;
+  embeddedJobsAttempted = true;
+  try {
+    const { startJobsWorker } = await import('@lerno/jobs');
+    await startJobsWorker(process.env.DATABASE_URL);
+  } catch (err) {
+    embeddedJobsAttempted = false;
+    console.error('[jobs] Failed to start embedded worker:', err);
+  }
+}
+
+const jobsHandle: Handle = async ({ event, resolve }) => {
+  void ensureEmbeddedJobsStarted();
+  return resolve(event);
+};
+
 const authStateHandle: Handle = async ({ event, resolve }) => {
   const session = await auth.api.getSession({ headers: event.request.headers });
   event.locals.session = session;
@@ -41,4 +61,4 @@ const securityHandle: Handle = async ({ event, resolve }) => {
   return response;
 };
 
-export const handle = sequence(betterAuthHandle, authStateHandle, securityHandle);
+export const handle = sequence(jobsHandle, betterAuthHandle, authStateHandle, securityHandle);

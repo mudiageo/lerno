@@ -180,3 +180,71 @@ export const recordStudySession = command(
     return { xpAwarded };
   }
 );
+
+export const getStudyHistory = query(
+  v.object({
+    courseCode: v.optional(v.string()),
+    limit: v.optional(v.number()),
+  }),
+  async ({ courseCode, limit }) => {
+    const event = getRequestEvent();
+    const userId = event.locals?.user?.id;
+    if (!userId) throw new Error('Not authenticated');
+
+    const take = Math.min(Math.max(Math.trunc(limit ?? 20), 1), 50);
+    let resolvedCourseId: string | undefined;
+    if (courseCode) {
+      const [course] = await (db as any)
+        .select({ id: userCourses.id })
+        .from(userCourses)
+        .where(
+          and(
+            eq(userCourses.userId as any, userId),
+            eq(userCourses.code as any, courseCode.trim().toUpperCase())
+          )
+        )
+        .limit(1);
+      resolvedCourseId = course?.id;
+      if (!resolvedCourseId) return [];
+    }
+
+    const rows = await (db as any)
+      .select({
+        id: xpEvents.id,
+        eventType: xpEvents.eventType,
+        xpAwarded: xpEvents.xpAwarded,
+        metadata: xpEvents.metadata,
+        createdAt: xpEvents.createdAt,
+        courseCode: userCourses.code,
+        courseTitle: userCourses.title,
+      })
+      .from(xpEvents)
+      .leftJoin(userCourses, eq(xpEvents.courseId as any, userCourses.id as any))
+      .where(
+        and(
+          eq(xpEvents.userId as any, userId),
+          sql`${xpEvents.eventType} in ('study_mock_exam', 'study_quiz', 'study_flashcard')`,
+          resolvedCourseId ? eq(xpEvents.courseId as any, resolvedCourseId) : undefined
+        )
+      )
+      .orderBy(desc(xpEvents.createdAt))
+      .limit(take);
+
+    return rows.map((r: any) => {
+      const meta = (r.metadata ?? {}) as { score?: number; total?: number };
+      const score = typeof meta.score === 'number' ? meta.score : 0;
+      const total = typeof meta.total === 'number' && meta.total > 0 ? meta.total : 1;
+      return {
+        id: r.id,
+        kind: r.eventType.replace('study_', '') as 'mock_exam' | 'quiz' | 'flashcard',
+        score,
+        total,
+        pct: Math.round((score / total) * 100),
+        xpAwarded: r.xpAwarded,
+        courseCode: r.courseCode ?? null,
+        courseTitle: r.courseTitle ?? null,
+        createdAt: r.createdAt?.toISOString() ?? new Date().toISOString(),
+      };
+    });
+  }
+);

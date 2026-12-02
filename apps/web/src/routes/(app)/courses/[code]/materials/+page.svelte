@@ -63,6 +63,7 @@
 	let generateMaterial = $state<(typeof materials)[number] | null>(null);
 	let generateOpen = $state(false);
 	let generateMode = $state<GenerateMode>('flashcards');
+	let generateCount = $state<number>(10);
 	let generateVisibility = $state<'private' | 'shared'>('private');
 	let generating = $state(false);
 	let generateStage = $state('');
@@ -71,6 +72,7 @@
 	function openGenerate(material: (typeof materials)[number]) {
 		generateMaterial = material;
 		generateMode = 'flashcards';
+		generateCount = 10;
 		generateVisibility = 'private';
 		generateStage = '';
 		generatedSummary = null;
@@ -101,7 +103,7 @@
 					topic: generateMaterial.title,
 					notes: extracted.text || `Course material: ${generateMaterial.title}`,
 					images: extracted.images,
-					cardCount: 6
+					cardCount: Math.min(generateCount, 20)
 				});
 				generateStage = 'Saving flashcards to your course…';
 				const res = await syncRevisionPacks({
@@ -120,14 +122,14 @@
 			} else {
 				const isMock = generateMode === 'mock-exam';
 				generateStage = isMock
-					? 'Generating mock exam questions with AI…'
-					: 'Generating quiz questions with AI…';
+					? `Generating ${generateCount} mock exam questions across material…`
+					: `Generating ${generateCount} quiz questions across material…`;
 				const quizResult = await generateQuizSet({
 					courseCode: courseCodeValue,
 					topic: generateMaterial.title,
 					notes: extracted.text,
 					images: extracted.images,
-					count: isMock ? 8 : 5,
+					count: generateCount,
 					pastExamStyle: isMock
 				});
 				generateStage = 'Saving questions to your course…';
@@ -489,9 +491,9 @@
 			<div class="space-y-4">
 				<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
 					{#each [
-						{ id: 'flashcards', label: 'Flashcards', desc: '6 spaced cards', icon: Brain },
-						{ id: 'quiz', label: 'Quiz', desc: '5 MCQ questions', icon: BookOpen },
-						{ id: 'mock-exam', label: 'Mock Exam', desc: '8 exam-style', icon: Zap }
+						{ id: 'flashcards', label: 'Flashcards', desc: 'Spaced cards', icon: Brain },
+						{ id: 'quiz', label: 'Quiz', desc: 'MCQ questions', icon: BookOpen },
+						{ id: 'mock-exam', label: 'Mock Exam', desc: 'Exam-style', icon: Zap }
 					] as opt}
 						<button
 							type="button"
@@ -507,6 +509,31 @@
 							<span class="text-[11px] text-muted-foreground">{opt.desc}</span>
 						</button>
 					{/each}
+				</div>
+
+				<div class="flex items-center justify-between rounded-xl border border-border/70 px-3 py-2">
+					<div>
+						<p class="text-xs font-medium text-foreground">
+							{generateMode === 'flashcards' ? 'Card count' : 'Question count'}
+						</p>
+						<p class="text-[11px] text-muted-foreground">
+							Chunks across the full material
+						</p>
+					</div>
+					<div class="flex gap-1">
+						{#each generateMode === 'flashcards' ? [6, 10, 15, 20] : [5, 10, 20, 30, 50] as countOption}
+							<Button
+								type="button"
+								size="sm"
+								variant={generateCount === countOption ? 'default' : 'outline'}
+								class="h-7 px-2 text-xs"
+								onclick={() => (generateCount = countOption)}
+								disabled={generating}
+							>
+								{countOption}
+							</Button>
+						{/each}
+					</div>
 				</div>
 
 				<div class="flex items-center justify-between rounded-xl border border-border/70 px-3 py-2">
