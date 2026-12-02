@@ -90,6 +90,41 @@ const outcome = await Promise.race([
 await page.waitForTimeout(1500);
 const body = (await page.innerText('body')).replace(/\n{3,}/g, '\n\n');
 await page.screenshot({ path: join(outDir, 'probe-ai.png'), fullPage: true });
+
+// Snap-and-Mark is a different code path (vision + image upload), and the old
+// submission screenshots contained a 403 here. Prove it works before recording.
+await page.goto(new URL('/hybrid', base).href, { waitUntil: 'domcontentloaded' });
+await page.waitForSelector('#lab-tab-mark', { timeout: 60000 });
+await page.locator('#lab-tab-mark').click();
+await page.waitForSelector('#lab-panel-mark', { timeout: 30000 });
+await page.locator('#mark-key').fill(
+  'Splitting takes log n levels; merging n items at each level is O(n), so the total is O(n log n).'
+);
+await page
+  .locator('#mark-image')
+  .setInputFiles(join(repo, 'tools', 'video', 'assets', 'past-question.png'));
+await page.waitForTimeout(600);
+await page.getByRole('button', { name: 'Mark answer', exact: true }).click();
+
+const markOutcome = await Promise.race([
+  page
+    .waitForFunction(
+      () => {
+        const text = document.body.innerText;
+        return (
+          /Marking result/.test(text) || /could not|failed|try again/i.test(text)
+        );
+      },
+      null,
+      { timeout: 120000 }
+    )
+    .then(() => 'settled'),
+  new Promise((resolve) => setTimeout(() => resolve('timeout'), 125000))
+]);
+
+await page.waitForTimeout(1500);
+const markBody = (await page.innerText('body')).replace(/\n{3,}/g, '\n\n');
+await page.screenshot({ path: join(outDir, 'probe-ai-mark.png'), fullPage: true });
 await context.close();
 
 const relevant = body
@@ -98,20 +133,33 @@ const relevant = body
   .slice(0, 40);
 
 console.log(`\noutcome: ${outcome}`);
+console.log(`snap outcome: ${markOutcome}`);
 console.log(`http failures: ${JSON.stringify(failures.slice(0, 6))}`);
 console.log(`appcheck lines: ${consoleLines.filter((l) => /appcheck|app check/i.test(l)).slice(0, 5).join(' | ') || '(none)'}`);
-console.log('\n--- page ---');
+console.log('\n--- revision page ---');
 console.log(relevant.join('\n') || body.slice(0, 1200));
+console.log('\n--- snap page ---');
+console.log(
+  markBody
+    .split('\n')
+    .filter((line) => /marking result|question|answer|feedback|verdict|in_cloud|on_device|score/i.test(line))
+    .slice(0, 25)
+    .join('\n') || markBody.slice(0, 1000)
+);
 
 // A red panel in the finished video is worse than a failed run. Refuse to
-// record unless the live page actually produced a result.
+// record unless the live page actually produced both results.
 const aiFailure = failures.some((failure) =>
   /appcheck|firebase|googleapis|vertex/i.test(failure.url)
 );
 const visibleError = /could not|failed|try again/i.test(body);
 const hasResult = /ON_DEVICE|IN_CLOUD/.test(body);
+const markOk =
+  markOutcome === 'settled' &&
+  /Marking result/.test(markBody) &&
+  !/could not|failed|try again/i.test(markBody);
 
-if (outcome !== 'settled' || !hasResult || aiFailure || visibleError) {
+if (outcome !== 'settled' || !hasResult || aiFailure || visibleError || !markOk) {
   console.error('\nAI preflight failed — not recording.');
   process.exitCode = 1;
 }

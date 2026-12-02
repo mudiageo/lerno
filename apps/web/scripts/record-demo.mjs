@@ -187,6 +187,13 @@ async function runStep(page, step) {
     await page.locator(step.fill).first().fill(step.value);
     return;
   }
+  if (step.setInputFiles) {
+    await page
+      .locator(step.setInputFiles.selector)
+      .first()
+      .setInputFiles(resolve(repo, step.setInputFiles.path));
+    return;
+  }
   if (step.type) {
     await page.locator(step.type).first().pressSequentially(step.value, {
       delay: step.delay ?? 40
@@ -205,8 +212,10 @@ async function runStep(page, step) {
     // Centre the result, not just its heading, so generated output is visible
     // instead of sitting below the fold.
     const target = page.getByText(step.scrollToText, { exact: step.exact !== false }).last();
-    await target.evaluate((element) =>
-      element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    await target.evaluate(
+      (element, block) =>
+        element.scrollIntoView({ block, inline: 'nearest', behavior: 'instant' }),
+      step.block ?? 'center'
     );
     return;
   }
@@ -303,6 +312,24 @@ await page
     }
   })
   .catch(() => {});
+
+// /ai-tools and /ai-tools/history are behind the app shell. A dedicated demo
+// account (no real student data) unlocks them without putting credentials in
+// the recording. The request context shares cookies with this browser context.
+const demoEmail = process.env.DEMO_EMAIL;
+const demoPassword = process.env.DEMO_PASSWORD;
+if (demoEmail && demoPassword) {
+  const signIn = await context.request.post(new URL('/api/auth/sign-in/email', baseUrl).href, {
+    data: { email: demoEmail, password: demoPassword },
+    headers: { origin: new URL(baseUrl).origin }
+  });
+  if (!signIn.ok()) {
+    throw new Error(`Demo sign-in failed: ${signIn.status()} ${await signIn.text()}`);
+  }
+  console.log('• Demo account signed in');
+} else {
+  console.log('• No demo credentials; recording signed out');
+}
 
 await page.goto('about:blank');
 await page.evaluate(installCursor);

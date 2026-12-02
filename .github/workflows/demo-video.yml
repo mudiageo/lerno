@@ -148,6 +148,10 @@ jobs:
           # Optional. When set, App Check uses this safelisted debug token so a
           # scripted browser is not rejected as a bot by reCAPTCHA Enterprise.
           APPCHECK_DEBUG_TOKEN: ${{ secrets.APPCHECK_DEBUG_TOKEN }}
+          # A synthetic demo account unlocks /ai-tools and /ai-tools/history.
+          # It has no real student data; the password only exists as a secret.
+          DEMO_EMAIL: ${{ secrets.DEMO_EMAIL }}
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
         run: |
           xvfb-run -a --server-args="-screen 0 2560x1440x24" \
             node apps/web/scripts/record-demo.mjs
@@ -212,6 +216,7 @@ jobs:
           path: |
             tools/video/out/on-device
             tools/video/out/probe-ai.png
+            tools/video/out/probe-ai-mark.png
           if-no-files-found: warn
 
       - name: Keep the raw recording when a step fails
