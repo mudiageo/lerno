@@ -250,11 +250,10 @@ if (appCheckToken) {
 
 const createdAt = Date.now();
 
-// A persistent profile reopens an about:blank tab. Every page in the context
-// is recorded, so close any restored pages before creating the one we use —
-// otherwise the artifact contains an extra blank video.
-for (const restored of context.pages()) await restored.close().catch(() => {});
-const page = await context.newPage();
+// A persistent profile reopens an about:blank tab, and Playwright records every
+// page in the context. Reuse that tab so there is exactly one recording. Do not
+// close it first: closing the only page shuts the persistent context down.
+const page = context.pages()[0] ?? (await context.newPage());
 
 // A cached profile is useful for the model component, but stale app data would
 // let an old pack appear as if it had just been generated. Start clean, and
