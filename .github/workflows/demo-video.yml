@@ -18,9 +18,9 @@ on:
   workflow_dispatch:
     inputs:
       voice_id:
-        description: ElevenLabs voice id
+        description: ElevenLabs voice id (premade; see tts.mjs fallbacks)
         required: false
-        default: 21m00Tcm4TlvDq8ikWAM
+        default: Xb7hH8MSUJpSbSDYk0k2
       demo_url:
         description: Site to record
         required: false

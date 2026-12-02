@@ -6,7 +6,7 @@
  *   ELEVENLABS_API_KEY=... node tools/video/tts.mjs --voice <voice_id>
  *
  * Flags:
- *   --voice <id>     ElevenLabs voice id (default: Rachel)
+ *   --voice <id>     ElevenLabs voice id (default: Alice, a premade voice)
  *   --model <id>     ElevenLabs model (default: eleven_multilingual_v2)
  *   --on-device      use the on-device narration variants where provided
  *   --dry-run        no API calls; every block is a flat 8s placeholder
@@ -29,8 +29,19 @@ const flag = (name, fallback) => {
 };
 const has = (name) => args.includes(`--${name}`);
 
-const voiceId = flag('voice', '21m00Tcm4TlvDq8ikWAM');
+const voiceId = flag('voice', 'Xb7hH8MSUJpSbSDYk0k2');
 const modelId = flag('model', 'eleven_multilingual_v2');
+
+// A free ElevenLabs plan can only render premade voices. Rachel and most of the
+// shared library 402 with paid_plan_required, so keep a short premade chain and
+// lock onto the first one that the account can actually use.
+const PREMADE_VOICES = [
+  'Xb7hH8MSUJpSbSDYk0k2', // Alice — clear, engaging educator
+  'EXAVITQu4vr4xnSDxMaL', // Sarah — mature, reassuring, confident
+  'cjVigY5qzO86Huf0OWal', // Eric — smooth, trustworthy
+  'SAz9YHcvj6GT2YYXdXww' // River — relaxed, neutral, informative
+];
+let activeVoiceId = null;
 const onDevice = has('on-device');
 const dryRun = has('dry-run');
 const estimate = has('estimate');
@@ -48,12 +59,12 @@ function probeDuration(file) {
   return value;
 }
 
-async function synthesise(text, file) {
+async function requestSpeech(voice, text, file) {
   const apiKey = process.env.ELEVENLABS_API_KEY;
   if (!apiKey) throw new Error('ELEVENLABS_API_KEY is not set');
 
   const url = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(
-    voiceId
+    voice
   )}?output_format=mp3_44100_128`;
 
   const res = await fetch(url, {
@@ -72,10 +83,38 @@ async function synthesise(text, file) {
 
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
-    throw new Error(`ElevenLabs ${res.status}: ${detail.slice(0, 400)}`);
+    const error = new Error(`ElevenLabs ${res.status}: ${detail.slice(0, 400)}`);
+    error.libraryVoice = res.status === 402 && /paid_plan_required/i.test(detail);
+    throw error;
   }
 
   await writeFile(file, Buffer.from(await res.arrayBuffer()));
+}
+
+async function synthesise(text, file) {
+  const candidates = activeVoiceId
+    ? [activeVoiceId]
+    : [...new Set([voiceId, ...PREMADE_VOICES])];
+  let lastError;
+
+  for (const candidate of candidates) {
+    try {
+      await requestSpeech(candidate, text, file);
+      if (!activeVoiceId) {
+        activeVoiceId = candidate;
+        if (candidate !== voiceId) {
+          console.log(`  voice: ${candidate} (premade fallback for ${voiceId})`);
+        }
+      }
+      return;
+    } catch (error) {
+      lastError = error;
+      if (!error.libraryVoice || activeVoiceId) throw error;
+      console.warn(`  voice ${candidate} needs a paid plan; trying a premade voice`);
+    }
+  }
+
+  throw lastError;
 }
 
 await mkdir(AUDIO, { recursive: true });
@@ -128,7 +167,7 @@ for (const block of script.blocks) {
 const total = Number(cursor.toFixed(3));
 await writeFile(
   join(OUT, 'timings.json'),
-  JSON.stringify({ voiceId, modelId, onDevice, total, blocks: timings }, null, 2)
+  JSON.stringify({ voiceId: activeVoiceId ?? voiceId, modelId, onDevice, total, blocks: timings }, null, 2)
 );
 
 console.log(`\n${timings.length} blocks • ${total.toFixed(1)}s of narration`);
