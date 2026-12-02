@@ -157,7 +157,11 @@ async function runStep(page, step) {
   }
   if (step.goto) {
     await page.goto(new URL(step.goto, baseUrl).href, { waitUntil: 'domcontentloaded' });
-    await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+    // AI pages keep long-lived connections open, so networkidle can burn the
+    // whole 15s budget on a page whose header is already painted.
+    if (step.networkIdle !== false) {
+      await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+    }
     await page.evaluate(installCursor);
     return;
   }

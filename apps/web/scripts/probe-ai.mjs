@@ -102,3 +102,16 @@ console.log(`http failures: ${JSON.stringify(failures.slice(0, 6))}`);
 console.log(`appcheck lines: ${consoleLines.filter((l) => /appcheck|app check/i.test(l)).slice(0, 5).join(' | ') || '(none)'}`);
 console.log('\n--- page ---');
 console.log(relevant.join('\n') || body.slice(0, 1200));
+
+// A red panel in the finished video is worse than a failed run. Refuse to
+// record unless the live page actually produced a result.
+const aiFailure = failures.some((failure) =>
+  /appcheck|firebase|googleapis|vertex/i.test(failure.url)
+);
+const visibleError = /could not|failed|try again/i.test(body);
+const hasResult = /ON_DEVICE|IN_CLOUD/.test(body);
+
+if (outcome !== 'settled' || !hasResult || aiFailure || visibleError) {
+  console.error('\nAI preflight failed — not recording.');
+  process.exitCode = 1;
+}
