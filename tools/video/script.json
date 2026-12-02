@@ -196,6 +196,9 @@
           "timeout": 45000
         },
         {
+          "scrollToText": "Instant"
+        },
+        {
           "wait": 1200
         }
       ],
@@ -237,6 +240,9 @@
         {
           "waitForText": "Extraction summary",
           "timeout": 45000
+        },
+        {
+          "scrollToText": "Extraction summary"
         },
         {
           "wait": 1500

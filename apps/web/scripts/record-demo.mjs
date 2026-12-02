@@ -197,6 +197,15 @@ async function runStep(page, step) {
     await page.locator(step.scrollTo).first().scrollIntoViewIfNeeded();
     return;
   }
+  if (step.scrollToText) {
+    // Centre the result, not just its heading, so generated output is visible
+    // instead of sitting below the fold.
+    const target = page.getByText(step.scrollToText, { exact: step.exact !== false }).last();
+    await target.evaluate((element) =>
+      element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    );
+    return;
+  }
   if (typeof step.scrollBy === 'number') {
     await page.mouse.wheel(0, step.scrollBy);
     return;
@@ -254,6 +263,25 @@ const createdAt = Date.now();
 // page in the context. Reuse that tab so there is exactly one recording. Do not
 // close it first: closing the only page shuts the persistent context down.
 const page = context.pages()[0] ?? (await context.newPage());
+
+// App Check failures otherwise appear only as a red panel inside the finished
+// video. Surface the real endpoint and response while recording.
+page.on('console', (message) => {
+  const text = message.text();
+  if (/appcheck|firebasevertexai|hybrid:ai|\bAI:/i.test(text)) {
+    console.log(`    console: ${text.replace(/\s+/g, ' ').slice(0, 300)}`);
+  }
+});
+page.on('response', async (response) => {
+  if (response.status() < 400) return;
+  const url = response.url();
+  if (!/appcheck|firebase|googleapis|vertex/i.test(url)) return;
+  const path = url.split('?')[0];
+  const body = await response.text().catch(() => '');
+  console.log(
+    `    http ${response.status()} ${path.slice(0, 160)}${body ? ` — ${body.replace(/\s+/g, ' ').slice(0, 300)}` : ''}`
+  );
+});
 
 // A cached profile is useful for the model component, but stale app data would
 // let an old pack appear as if it had just been generated. Start clean, and
